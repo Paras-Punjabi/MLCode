@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Clock } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
+import { getFullAPIURL } from "@/lib/utils";
 
 const getDifficultyColor = (problemLevel: string) => {
   switch (problemLevel) {
@@ -84,13 +85,6 @@ const ProblemDetails = ({
   >("loading");
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [podStatus, setPodStatus] = useState<string>("");
-  const [{}, fetchPodStatus] = useAxios(
-    {
-      url: `/services/containers/podStatus`,
-      method: "POST",
-    },
-    { manual: true, useCache: true, autoCancel: false },
-  );
   const [{}, fetchCurrentSessions] = useAxios(
     {
       url: `/services/containers/currentSession`,
@@ -117,44 +111,31 @@ const ProblemDetails = ({
   useEffect(() => {
     if (!sessionId) return;
 
-    let isRunning = false;
-    let intervalId: NodeJS.Timeout | null = null;
-    let isStillMounted = true;
+    const currentPodStatusEvent = new EventSource(
+      getFullAPIURL(`/services/containers/podStatus/${sessionId}`),
+      { withCredentials: true },
+    );
 
-    const pollPodStatus = async () => {
-      if (isRunning) return; // Prevent duplicate calls
+    currentPodStatusEvent.onmessage = (event) => {
+      const parsed = JSON.parse(event.data);
 
-      isRunning = true;
-      try {
-        const { data } = await fetchPodStatus({
-          data: { sessionId },
-        });
-        console.log(data);
-        if (data.success && isStillMounted) {
-          setPodStatus(data.data.currentStatus);
-          if (data.data.currentStatus === "Running" && intervalId) {
-            clearInterval(intervalId);
-            intervalId = null;
-          }
-        }
-      } finally {
-        isRunning = false;
+      if (parsed.data?.currentStatus) {
+        setPodStatus(parsed.data.currentStatus);
+      }
+
+      if (parsed.data?.currentStatus === "Running" || !parsed.success) {
+        currentPodStatusEvent.close();
       }
     };
 
-    // Poll immediately on mount
-    pollPodStatus();
-
-    // Start interval after initial poll
-    intervalId = setInterval(() => {
-      pollPodStatus();
-    }, 1000);
+    currentPodStatusEvent.onerror = () => {
+      currentPodStatusEvent.close();
+    };
 
     return () => {
-      isStillMounted = false;
-      if (intervalId) clearInterval(intervalId);
+      currentPodStatusEvent.close();
     };
-  }, [sessionId, fetchPodStatus]);
+  }, [sessionId, isSessionActive]);
 
   const requestSession = async () => {
     const { data: sessionData } = await axiosInstance.post(
@@ -167,7 +148,6 @@ const ProblemDetails = ({
     if (sessionData.success) {
       toast.success(sessionData.message);
       setIsSessionActive("active");
-      // Always reset to Pending first for new sessions
       setPodStatus("Pending");
       setSessionId(sessionData.data.sessionId);
     } else {

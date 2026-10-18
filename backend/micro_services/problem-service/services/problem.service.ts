@@ -1,5 +1,5 @@
 import { LFURedisCache, RedisCache } from '../services/redis.service';
-import { eq, count } from 'drizzle-orm';
+import { eq, count, max } from 'drizzle-orm';
 import db from '../../database/connector';
 import { problemLevelEnum, problemsTable } from '../../database/schema';
 
@@ -99,9 +99,18 @@ export default class ProblemService {
     problemTags: string,
     problemLevel: ProblemLevelType
   ) {
+    const problemNumberData = await db
+      .select({ maxProblemNumber: max(problemsTable.problemNumber) })
+      .from(problemsTable);
+    const problemNumber =
+      problemNumberData.length > 0 && problemNumberData[0].maxProblemNumber
+        ? problemNumberData[0].maxProblemNumber + 1
+        : 1;
+
     const data = await db
       .insert(problemsTable)
       .values({
+        problemNumber: problemNumber,
         problemSlug,
         problemDesc,
         problemLevel,

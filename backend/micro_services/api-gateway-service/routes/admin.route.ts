@@ -10,9 +10,9 @@ const multerMemoryStorage = multer({ storage: multer.memoryStorage() });
 
 const router = Router();
 
-router.post('/problem/create', multerMemoryStorage.any(), createProblem);
+router.post('/problem', multerMemoryStorage.any(), createProblem);
 
-router.post('/problem/update', updateProblem);
+router.put('/problem', multerMemoryStorage.any(), updateProblem);
 
 router.get('/overview', getOverview);
 

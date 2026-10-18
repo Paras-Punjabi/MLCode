@@ -82,18 +82,41 @@ export async function deleteSession(req: Request, res: Response) {
 
 export async function getPodStatus(req: Request, res: Response) {
   try {
-    let { sessionId } = req.body;
-    let data = await containerService.getNotebookPodStatus(sessionId);
-    if (data == null) {
-      return res
-        .status(404)
-        .json({ success: false, message: 'Cannot find session' });
-    }
-    res.status(200).json({
-      success: true,
-      message: 'Pod Status',
-      data,
+    let { sessionId } = req.params;
+
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+
+    let isClosed = false;
+
+    req.on('close', () => {
+      isClosed = true;
+      res.end();
     });
+
+    while (!isClosed) {
+      let data = await containerService.getNotebookPodStatus(sessionId);
+
+      if (data == null) {
+        res.write(
+          `data: ${JSON.stringify({ success: false, message: 'Cannot find session' })}\n\n`
+        );
+        break;
+      }
+
+      res.write(
+        `data: ${JSON.stringify({ success: true, message: 'Pod Status', data })}\n\n`
+      );
+
+      if (data.currentStatus === 'Running') {
+        break;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+
+    res.end();
   } catch (err) {
     res
       .status(500)

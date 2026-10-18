@@ -24,11 +24,10 @@ export async function createProblem(req: Request, res: Response) {
 
     (req.files as Express.Multer.File[])?.forEach(
       async (item: Express.Multer.File) => {
-        item.stream;
         await minioService.insertObject(
           item.fieldname,
           `${problemSlug}/${item.originalname}`,
-          item.stream,
+          item.buffer,
           item.size
         );
       }
@@ -61,7 +60,19 @@ export async function updateProblem(req: Request, res: Response) {
       problemTags,
       problemLevel
     );
-    res.status(200).json({
+
+    (req.files as Express.Multer.File[])?.forEach(
+      async (item: Express.Multer.File) => {
+        await minioService.insertObject(
+          item.fieldname,
+          `${problemSlug}/${item.originalname}`,
+          item.buffer,
+          item.size
+        );
+      }
+    );
+
+    res.status(201).json({
       success: true,
       data,
       message: 'Problem Updated Successfully',

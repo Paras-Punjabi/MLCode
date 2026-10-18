@@ -68,7 +68,7 @@ export default class MinioService implements ObjectStore {
   async insertObject(
     bucketName: string,
     path: string,
-    stream: Stream.Readable,
+    stream: Stream.Readable | Buffer<ArrayBufferLike>,
     size: number
   ) {
     await minioClient.putObject(bucketName, path, stream, size, {

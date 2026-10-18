@@ -131,12 +131,3 @@ export default class ContainerService {
     return pods;
   }
 }
-
-(async () => {
-  let obj = new ContainerService();
-  // await obj.startNotebookPod('test', 'paras', 'nodejs');
-  // await obj.stopNotebookPod('test');
-  // const ans = await obj.getSession('user_39JaZbn502KgzP0L7s6SsreuTbS');
-  // console.log(ans);
-  // await obj.stopNotebookPod('test');
-})();

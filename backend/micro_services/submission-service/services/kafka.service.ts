@@ -7,6 +7,7 @@ import {
   Producer,
   ProducerConfig,
   TopicPartitionOffsetAndMetadata,
+  logLevel,
 } from 'kafkajs';
 import config from '../../configs/dotenv.config';
 
@@ -21,6 +22,7 @@ export class KafkaService {
     this.kafka = new Kafka({
       brokers: config.KAFKA_BROKERS.split(','),
       clientId: 'mlcode-kafka',
+      logLevel: logLevel.NOTHING,
     });
   }
 

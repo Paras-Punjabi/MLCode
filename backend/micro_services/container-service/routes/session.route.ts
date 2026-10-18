@@ -11,7 +11,7 @@ const router = Router();
 router.post('/currentSession', getCurrentSession);
 router.post('/requestSession', requestSession);
 router.post('/deleteSession', deleteSession);
-router.post('/podStatus', getPodStatus);
+router.get('/podStatus/:sessionId', getPodStatus);
 router.get('/health', (req: Request, res: Response) => {
   try {
     res

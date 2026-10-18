@@ -58,7 +58,7 @@ export default function AdminProblemSet() {
       url: "/services/problems",
       params: { page },
     },
-    { useCache: false }
+    { useCache: false },
   );
 
   if (loading && !data) {
@@ -81,14 +81,20 @@ export default function AdminProblemSet() {
     form,
     files,
   }: {
-    form: any;
+    form: {
+      problemSlug: string;
+      problemName: string;
+      problemDesc: string;
+      problemTags: string;
+      problemLevel: string;
+    };
     files: { datasets: File[]; answers: File[] };
   }) => {
     const formData = new FormData();
 
     // Add form fields
     Object.keys(form).forEach((key) => {
-      formData.append(key, form[key]);
+      formData.append(key, form[key as keyof typeof form]);
     });
 
     // Add files
@@ -102,28 +108,24 @@ export default function AdminProblemSet() {
     try {
       if (editingProblem) {
         // Update
-        const response = await axiosInstance.put(
-          `/services/problems/${editingProblem.problemSlug}`,
-          formData,
-          {
-            headers: {
-              "Content-Type": "multipart/form-data",
-            },
-          }
-        );
-        if (response.status === 200 || response.status === 204) {
+        const response = await axiosInstance.put(`/admin/problem`, formData, {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        });
+        if (response.data.success) {
           toast.success("Problem updated successfully");
         } else {
           toast.error("Failed to update problem");
         }
       } else {
         // Create
-        const response = await axiosInstance.post("/admin/problem/create", formData, {
+        const response = await axiosInstance.post("/admin/problem", formData, {
           headers: {
             "Content-Type": "multipart/form-data",
           },
         });
-        if (response.status === 201 || response.status === 200) {
+        if (response.data.success) {
           toast.success("Problem created successfully");
         } else {
           toast.error("Failed to create problem");
@@ -184,7 +186,11 @@ export default function AdminProblemSet() {
                 <TableCell>
                   <div className="flex flex-wrap gap-1">
                     {problem.problemTags.split(",").map((tag, i) => (
-                      <Badge key={i} variant="secondary" className="text-[10px] uppercase">
+                      <Badge
+                        key={i}
+                        variant="secondary"
+                        className="text-[10px] uppercase"
+                      >
                         {tag.trim()}
                       </Badge>
                     ))}
@@ -252,12 +258,12 @@ export default function AdminProblemSet() {
                 initialFormState={
                   editingProblem
                     ? {
-                      problemSlug: editingProblem.problemSlug,
-                      problemName: editingProblem.problemName,
-                      problemDesc: editingProblem.problemDesc,
-                      problemTags: editingProblem.problemTags,
-                      problemLevel: editingProblem.problemLevel,
-                    }
+                        problemSlug: editingProblem.problemSlug,
+                        problemName: editingProblem.problemName,
+                        problemDesc: editingProblem.problemDesc,
+                        problemTags: editingProblem.problemTags,
+                        problemLevel: editingProblem.problemLevel,
+                      }
                     : undefined
                 }
               />
