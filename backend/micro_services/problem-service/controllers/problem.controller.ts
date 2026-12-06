@@ -1,25 +1,24 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 import { Request, Response } from 'express';
 import ProblemService from '../services/problem.service';
+import { createLogger, serializeError } from '../../configs/logger.config';
+import {
+  isValidProblemSlugParam,
+  parsePaginationQuery,
+} from '../utils/pagination.utils';
 
+const logger = createLogger('problem-controller');
 const problemService = new ProblemService();
 
 export async function getProblems(req: Request, res: Response) {
   try {
-    let queryParams = req.query;
-    let page = 1,
-      limit = 50;
+    const { page, limit } = parsePaginationQuery(
+      req.query as Record<string, unknown>,
+    );
 
-    if (queryParams['page'] !== undefined) {
-      page = parseInt(queryParams['page'] as string);
-    }
-    if (queryParams['limit'] !== undefined) {
-      limit = parseInt(queryParams['limit'] as string);
-    }
-
-    let { data, totalProblems, totalPages } = await problemService.getProblems(
+    const { data, totalProblems, totalPages } = await problemService.getProblems(
       page,
-      limit
+      limit,
     );
 
     res.status(200).json({
@@ -42,26 +41,61 @@ export async function getProblems(req: Request, res: Response) {
       },
     });
   } catch (err) {
-    res.status(500).json({ success: false, message: err });
+    logger.error('Failed to fetch problems list', {
+      query: req.query,
+      error: serializeError(err),
+    });
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch problems list',
+    });
   }
 }
 
 export async function getProblemBySlug(req: Request, res: Response) {
   try {
-    let problemSlug: string = req.params.problem_slug;
-    let data = await problemService.getProblemBySlug(problemSlug);
+    const problemSlug = req.params.problem_slug;
+    if (!isValidProblemSlugParam(problemSlug)) {
+      return res.status(400).json({
+        success: false,
+        data: null,
+        message: 'Invalid problem slug',
+      });
+    }
+
+    const data = await problemService.getProblemBySlug(problemSlug.trim());
+    if (data.length === 0) {
+      return res.status(404).json({
+        success: false,
+        data: null,
+        message: `Problem ${problemSlug} not found`,
+      });
+    }
+
     res.status(200).json({
       success: true,
-      data: data.length > 0 ? data[0] : null,
+      data: data[0],
       message: `Problem Data with problem_slug ${problemSlug}`,
     });
   } catch (err) {
     if (err instanceof DrizzleQueryError) {
-      res
-        .status(400)
-        .json({ success: false, message: `Invalid UUID provided` });
+      logger.warn('Invalid problem query parameter', {
+        problemSlug: req.params.problem_slug,
+        error: serializeError(err),
+      });
+      res.status(400).json({
+        success: false,
+        message: 'Invalid problem slug query',
+      });
     } else {
-      res.status(500).json({ success: false, message: err });
+      logger.error('Failed to fetch problem by slug', {
+        problemSlug: req.params.problem_slug,
+        error: serializeError(err),
+      });
+      res.status(500).json({
+        success: false,
+        message: 'Failed to fetch problem details',
+      });
     }
   }
 }

@@ -28,12 +28,12 @@ print(f"Validation Accuracy: {accuracy}")`;
 
 const HeroSection = () => {
   return (
-    <section className="relative min-h-screen flex items-center overflow-hidden px-16">
+    <section className="relative min-h-[calc(100vh-4rem)] flex items-center overflow-hidden px-4 sm:px-8 lg:px-16 py-12">
       {/* Background grid */}
       <div
-        className="absolute inset-0 opacity-[0.03]"
+        className="absolute inset-0 opacity-[0.04]"
         style={{
-          backgroundImage: `linear-gradient(hsl(var(--primary)) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--primary)) 1px, transparent 1px)`,
+          backgroundImage: `linear-gradient(var(--color-primary) 1px, transparent 1px), linear-gradient(90deg, var(--color-primary) 1px, transparent 1px)`,
           backgroundSize: "60px 60px",
         }}
       />
@@ -45,7 +45,7 @@ const HeroSection = () => {
         style={{ animationDelay: "1.5s" }}
       />
 
-      <div className="container relative z-10">
+      <div className="container mx-auto relative z-10">
         <div className="max-w-3xl">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
@@ -61,7 +61,7 @@ const HeroSection = () => {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.1 }}
-            className="text-5xl md:text-7xl font-display font-bold leading-tight mb-6"
+            className="text-4xl sm:text-5xl md:text-7xl font-display font-bold leading-tight mb-6"
           >
             Master ML <span className="text-gradient">Through Code</span>
           </motion.h1>
@@ -98,7 +98,7 @@ const HeroSection = () => {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7, delay: 0.5 }}
-            className="flex gap-10 mt-16"
+            className="flex flex-wrap gap-6 sm:gap-10 mt-12 sm:mt-16"
           >
             {[
               { value: "200+", label: "ML Problems" },
@@ -134,7 +134,7 @@ const HeroSection = () => {
               main.ipynb
             </span>
           </div>
-          <pre className="font-mono text-sm leading-relaxed text-foreground/90">
+          <pre className="font-mono text-xs xl:text-sm leading-relaxed text-foreground/90 overflow-x-auto">
             <code>{sampleCode}</code>
           </pre>
           <div className="mt-4 flex items-center gap-2 text-xs text-primary font-mono">

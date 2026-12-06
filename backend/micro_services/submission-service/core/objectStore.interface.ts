@@ -4,7 +4,7 @@ export interface ObjectStore {
   objectExists(bucketName: string, path: string): Promise<boolean>;
   getParsedJSONObject(
     bucketName: string,
-    path: string
+    path: string,
   ): Promise<{
     success: boolean;
     data: Record<string, string> | null;
@@ -14,7 +14,7 @@ export interface ObjectStore {
   getParsedCSVObject(
     bucketName: string,
     path: string,
-    schema: Record<string, string>
+    schema: Record<string, string>,
   ): Promise<{
     success: boolean;
     data: Record<string, unknown>[] | null;
@@ -24,7 +24,7 @@ export interface ObjectStore {
   insertObject(
     bucketName: string,
     path: string,
-    stream: Stream.Readable,
-    size: number
+    stream: Stream.Readable | Buffer,
+    size: number,
   ): Promise<void>;
 }

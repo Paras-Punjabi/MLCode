@@ -1,172 +1,152 @@
-# MLCode - Machine Learning Coding Platform
+# MLCode — Machine Learning Coding Platform
 
-A microservices-based platform for solving machine learning coding challenges. MLCode combines a modern NextJS frontend with scalable backend services, Kubernetes orchestration, Clerk Authentication, Redis Caching, ExpressJS with PostgreSQL and distributed processing for executing user submissions using.
-
-## 🏗️ Architecture
-
-MLCode follows a **microservices architecture** pattern with the following components:
-
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                          Frontend                               │
-│                    (Next.js, React, TypeScript)                 │
-└────────────────────────┬────────────────────────────────────────┘
-                         │
-                         ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    API Gateway Service                          │
-│              (Authentication & Request Routing)                 │
-└────────────────┬──────────────┬──────────────┬──────────────────┘
-                 │              │              │
-    ┌────────────▼─┐  ┌─────────▼──┐  ┌───────▼───────┐
-    │  Problem     │  │ Submission │  │  Container    │
-    │  Service     │  │  Service   │  │  Service      │
-    └────────────┬─┘  └─────────┬──┘  └───────┬───────┘
-                 │              │              │
-    ┌────────────▼──────────────▼──────────────▼────────┐
-    │         Shared Infrastructure                      │
-    │  ┌──────────┐  ┌──────────┐  ┌──────────┐         │
-    │  │ Database │  │  Redis   │  │  MinIO   │  Kafka  │
-    │  │(Postgres)│  │ (Caching)│  │ (S3-like)│         │
-    │  └──────────┘  └──────────┘  └──────────┘         │
-    └──────────────────────────────────────────────────┘
-        
-    ◄──────────► Kubernetes Orchestration ◄──────────►
-```
-
-## 🛠️ Tech Stack
-
-### Backend
-- **Runtime**: Node.js (v21+)
-- **Language**: TypeScript
-- **Framework**: Express.js
-- **Database**: PostgreSQL with Drizzle ORM
-- **Caching**: Redis (ioredis)
-- **Message Queue**: Apache Kafka (kafkajs)
-- **Object Storage**: MinIO
-- **Container Orchestration**: Kubernetes
-- **Authentication**: Clerk
-- **Logging**: Winston + Express-Winston
-
-### Frontend
-- **Framework**: Next.js (v16)
-- **UI Library**: React (v19)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **UI Components**: Radix UI + shadcn
-- **HTTP Client**: Axios
-- **Authentication**: Clerk (Next.js)
-- **Animation**: Framer Motion
-- **Icons**: Lucide React, React Icons
-- **Notifications**: Sonner
-
-### Infrastructure
-- **Containerization**: Docker
-- **Orchestration**: Kubernetes
-- **Python Worker**: Docker container for notebook execution
+MLCode is a microservices-based coding platform built for solving machine learning challenges in live Kubernetes-orchestrated Jupyter notebook environments. It pairs a modern Next.js frontend with Node.js/TypeScript backend microservices, Clerk authentication and membership tiers, PostgreSQL (Drizzle ORM), Redis caching, Apache Kafka, MinIO object storage, and an automated Python notebook worker.
 
 ---
 
-## 📁 Backend Structure
+## Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────┐
+│                             Frontend                               │
+│        (Next.js 16, React 19, TypeScript, Tailwind CSS v4)         │
+└───────────────────────────────┬────────────────────────────────────┘
+                                │
+                                ▼
+┌────────────────────────────────────────────────────────────────────┐
+│                       API Gateway Service                          │
+│  Clerk Auth & Roles · HTTP/WS Jupyter Proxy · Admin & User APIs    │
+└──────────┬────────────────────┬────────────────────┬───────────────┘
+           │                    │                    │
+  ┌────────▼────────┐  ┌────────▼────────┐  ┌────────▼────────┐
+  │ Problem Service │  │   Submission    │  │   Container     │
+  │ (Catalog + LFU) │  │ Service & Kafka │  │ Service (K8s)   │
+  └────────┬────────┘  └────────┬────────┘  └────────┬────────┘
+           │                    │                    │
+  ┌────────▼────────────────────▼────────────────────▼───────────────┐
+  │                      Shared Infrastructure                       │
+  │   PostgreSQL (Drizzle) · Redis · MinIO (S3) · Apache Kafka       │
+  └──────────────────────────────────────────────────────────────────┘
+                                │
+                                ▼
+                 Kubernetes Notebook Worker Pods
+            (paraspunjabi2002/mlcode_notebook:1.2.0)
+```
+
+---
+
+## Key Features
+
+- **Interactive ML Problem Solving**
+  - Browse problems by difficulty (`EASY`, `MEDIUM`, `HARD`), search by title/number/tag, and inspect Markdown problem statements (`remark-gfm`).
+  - Spin up isolated JupyterLab environments per problem via Kubernetes Deployments & Services with live Server-Sent Events (SSE) pod status updates.
+  - Real-time notebook file synchronization (`watchdog`) between the worker pod and MinIO (`notebooks` / `datasets`).
+- **Automated Submission Grading**
+  - Asynchronous submission processing through Apache Kafka (`submissions` topic).
+  - Zod schema validation and numeric/string tolerance checks against ground-truth answers stored in MinIO (`answers`).
+- **Role-Based Notebook Concurrency**
+  - Resolves Clerk organization memberships (`org:member`, `org:pro_member`, `org:admin`) cleanly at the API Gateway (`x-user-role`).
+  - **Members**: up to `1` concurrent active notebook session (configurable via `MEMBER_MAX_NOTEBOOK_SESSIONS`).
+  - **Pro Members & Admins**: multiple concurrent notebook sessions across different problems (`PRO_MEMBER_MAX_NOTEBOOK_SESSIONS`, default `5`).
+  - Membership tier badges are displayed across the Navbar, Account Settings, Active Notebooks, Public Profiles, and Admin Console.
+- **Public & Private User Profiles**
+  - Manage profile details, avatar, password, and active notebook sessions under `/profile`.
+  - Public profiles (`/user/[username]`) showcase user rank/plan badge, completion KPIs, a Recharts **Progress by Difficulty** donut chart, and recent activity.
+- **Admin Console (`/admin`)**
+  - **Analytics**: Live Kubernetes pod & cluster node CPU/memory telemetry, submission activity trends, problem breakdown charts, and pod log/event inspection & termination.
+  - **Problems**: Create and edit problems with dataset/answer uploads, Markdown preview, difficulty category cards, topic filters, and `List` / `By Difficulty` / `By Topic` views.
+  - **Users**: Registered user KPIs, plan/activity filters, and a User Details inspect modal with active notebook management and recent submissions.
+
+---
+
+## Tech Stack
+
+### Backend & Worker
+- **Runtime & Language**: Node.js (v21+), TypeScript, Express.js v5
+- **Database**: PostgreSQL with Drizzle ORM (`drizzle-kit`)
+- **Caching**: Redis (`ioredis`)
+- **Message Queue**: Apache Kafka (`kafkajs`)
+- **Object Storage**: MinIO (`minio`)
+- **Orchestration**: Kubernetes (`@kubernetes/client-node`)
+- **Authentication**: Clerk (`@clerk/express`)
+- **Logging**: Winston with async `request-context` correlation
+- **Notebook Worker**: Python (`jupyterlab`, `notebook`, `watchdog`, `minio`, `numpy`, `pandas`, `scikit-learn`, `matplotlib`, `seaborn`)
+
+### Frontend
+- **Framework**: Next.js 16 (App Router), React 19, TypeScript
+- **Styling & UI**: Tailwind CSS v4, shadcn/ui, Radix UI, Framer Motion, Lucide React
+- **Data & Charts**: Axios, `axios-hooks`, React Hook Form, Recharts, `react-markdown`, `remark-gfm`, Sonner
+
+---
+
+## Project Structure
 
 ```
 MLCode/
 ├── backend/
-│   ├── k8s/                   
-│   ├── micro_services/              
-│   │   ├── api-gateway-service/      
-│   │   │   ├── controllers/     
-│   │   │   ├── middlewares/   
-│   │   │   ├── routes/          
-│   │   │   ├── services/      
-│   │   │   └── utils/
-│   │   │
-│   │   ├── problem-service/   
-│   │   │   ├── controllers/
-│   │   │   ├── routes/
-│   │   │   ├── services/
-│   │   │   └── core/          
-│   │   │
-│   │   ├── submission-service/
-│   │   │   ├── controllers/
-│   │   │   ├── routes/
-│   │   │   ├── services/
-│   │   │   ├── kafka/           
-│   │   │   └── utils/
-│   │   │
-│   │   ├── container-service/ 
-│   │   │   ├── controllers/
-│   │   │   ├── routes/
-│   │   │   ├── services/
-│   │   │   └── utils/
-│   │   │
-│   │   ├── database/            
-│   │   │   ├── schema.ts      
-│   │   │   ├── connector.ts
-│   │   │   └── drizzle.ts
-│   │   │
-│   │   ├── configs/           
-│   │   │   ├── clerk.config.ts
-│   │   │   ├── logger.config.ts
-│   │   │   ├── minio.config.ts
-│   │   │   └── dotenv.config.ts
-│   │   │
-│   │   ├── utils/             
-│   │   ├── package.json
-│   │   ├── package-lock.json
-│   │   ├── .gitignore
-│   │   ├── tsconfig.json
-│   │   ├── .env
-│   │   └── app.ts             
-│   │
-│   └── notebook_worker/         
+│   ├── k8s/                                # Kubernetes manifests (namespace, RBAC, infra services)
+│   ├── micro_services/
+│   │   ├── api-gateway-service/            # Clerk auth, HTTP/WS notebook proxy, admin & user APIs
+│   │   ├── container-service/              # K8s notebook pod provisioning, metrics & SSE status
+│   │   ├── problem-service/                # Problem catalog CRUD & Redis LFU caching
+│   │   ├── submission-service/             # Kafka producer/consumer & MinIO grading pipeline
+│   │   ├── configs/                        # Clerk, dotenv, Winston logger & MinIO clients
+│   │   ├── database/                       # Drizzle schema, DB connector & SQL seed helpers
+│   │   ├── utils/                          # Shared ApiError, request-context & HTTP logger
+│   │   ├── app.ts                          # Multi-service entrypoint & shutdown coordinator
+│   │   └── package.json
+│   └── notebook_worker/                    # Python JupyterLab + watchdog MinIO sync image
 │       ├── app.py
+│       ├── object_store.py
+│       ├── watch_files.py
 │       ├── Dockerfile
-│       ├── requirements.txt
-├───────└── object_store.py                   
+│       └── requirements.txt
+├── frontend/
+│   ├── app/                                # Next.js routes ((problem-pages), (user-pages), features)
+│   ├── components/                         # UI, admin console tabs, profile, problem & chart views
+│   ├── configs/                            # Axios configuration
+│   ├── contexts/                           # Clerk + MLCode AuthContext
+│   ├── hooks/                              # Custom React hooks
+│   ├── lib/                                # Shared types & helpers
+│   └── package.json
+└── README.md
 ```
 
 ---
 
-### Infrastructure Components
-- **Database**: PostgreSQL with Drizzle ORM for data persistence
-- **Caching**: Redis for high-performance data caching
-- **Message Queue**: Apache Kafka for asynchronous event processing
-- **Object Storage**: MinIO S3-compatible storage for files
-- **Orchestration**: Kubernetes for container management and scaling
+## Getting Started
 
-### Python Worker
-- [MLCode Notebook Docker Image](https://hub.docker.com/r/paraspunjabi2002/mlcode_notebook) - Python environment for code execution
+### 1. Infrastructure (Kubernetes)
+Apply the Kubernetes manifests in `backend/k8s/`:
+```bash
+kubectl apply -f backend/k8s/namespace.yml
+kubectl apply -f backend/k8s/
+```
 
----
+### 2. Backend Microservices (`backend/micro_services`)
+1. Configure `backend/micro_services/.env` using `backend/micro_services/.env.example` as reference (PostgreSQL, Redis, MinIO, Kafka, Clerk keys/roles, service URLs, `CURRENT_SERVICE`, and optional `MEMBER_MAX_NOTEBOOK_SESSIONS` / `PRO_MEMBER_MAX_NOTEBOOK_SESSIONS`).
+2. Install dependencies, push the database schema, and start services:
+```bash
+cd backend/micro_services
+npm install
+npm run db:push
+npm run dev
+```
+> Available scripts: `dev`, `build`, `start`, `submission-consumer`, `db:generate`, `db:migrate`, `db:push`.
 
-## 🔧 Services Overview
+### 3. Frontend (`frontend`)
+1. Configure `frontend/.env` with your Clerk keys and `NEXT_PUBLIC_BACKEND_URL`.
+2. Install dependencies and run the development server:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+> Verify types and linting with `npx tsc --noEmit` and `npm run lint`.
 
-### API Gateway Service
-- **Purpose**: HTTP entry point, request routing, authentication
-- **Key Features**:
-  - Clerk JWT validation
-  - HTTP proxy to other services
-  - Error handling middleware
-  - Request logging
-
-### Problem Service
-- **Purpose**: Problem CRUD operations and caching
-- **Key Features**:
-  - Redis-based caching
-  - Database queries via Drizzle
-  - Problem retrieval optimization
-
-### Submission Service
-- **Purpose**: Handle code submissions and process results
-- **Key Features**:
-  - Kafka producer for submission events
-  - Result validation
-  - Submission history tracking
-
-### Container Service
-- **Purpose**: Dynamically provision Jupyter Notebook pods for user code execution
-- **Key Features**:
-  - Kubernetes manifest generation
-  - Container lifecycle management
-  - Resource allocation
+### 4. Notebook Worker Image (`backend/notebook_worker`)
+Docker image: [`paraspunjabi2002/mlcode_notebook`](https://hub.docker.com/r/paraspunjabi2002/mlcode_notebook)
+```bash
+cd backend/notebook_worker
+docker buildx build -t paraspunjabi2002/mlcode_notebook:1.2.0 .
+```

@@ -3,27 +3,43 @@ import csv from 'csv-parser';
 import { getZodSchema } from '../utils/schemaToZod.utils';
 import { ObjectStore } from '../core/objectStore.interface';
 import Stream from 'stream';
+import { createLogger, serializeError } from '../../configs/logger.config';
+
+const logger = createLogger('minio-service');
+
+async function readStreamToString(stream: Stream.Readable): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
 
 export default class MinioService implements ObjectStore {
   async objectExists(bucketName: string, path: string) {
     try {
       await minioClient.statObject(bucketName, path);
       return true;
-    } catch (err) {
+    } catch {
       return false;
     }
   }
 
   async getParsedJSONObject(bucketName: string, path: string) {
     try {
-      let stream = await minioClient.getObject(bucketName, path);
-      let data = stream.read().toString();
+      const stream = await minioClient.getObject(bucketName, path);
+      const raw = await readStreamToString(stream);
       return {
         success: true,
-        data: JSON.parse(data),
+        data: JSON.parse(raw),
         message: 'JSON Object Parsed Successfully',
       };
     } catch (err) {
+      logger.warn('Failed to parse JSON object from MinIO', {
+        bucketName,
+        path,
+        error: serializeError(err),
+      });
       return { success: false, data: null, message: 'Failed to parse schema' };
     }
   }
@@ -31,45 +47,54 @@ export default class MinioService implements ObjectStore {
   async getParsedCSVObject(
     bucketName: string,
     path: string,
-    schema: Record<string, string>
+    schema: Record<string, string>,
   ) {
-    let zodSchema = getZodSchema(schema);
-    if (!(await this.objectExists(bucketName, path))) {
-      return {
-        success: false,
-        data: null,
-        message: `${path.split('/').slice(-1)} does not exists`,
-      };
-    }
-    let stream = await minioClient.getObject(bucketName, path);
-    let rows: Record<string, unknown>[] = [];
-    let success = true;
-    for await (let chunk of stream.pipe(csv())) {
-      let parsedChunk = zodSchema.safeParse(chunk);
-      success &&= parsedChunk.success;
-      if (!parsedChunk.success) {
+    try {
+      const zodSchema = getZodSchema(schema);
+      if (!(await this.objectExists(bucketName, path))) {
         return {
           success: false,
           data: null,
-          message: 'Failed to parse the User Submission',
+          message: `${path.split('/').slice(-1)} does not exists`,
         };
       }
-      rows.push(parsedChunk.data);
+      const stream = await minioClient.getObject(bucketName, path);
+      const rows: Record<string, unknown>[] = [];
+      for await (const chunk of stream.pipe(csv())) {
+        const parsedChunk = zodSchema.safeParse(chunk);
+        if (!parsedChunk.success) {
+          return {
+            success: false,
+            data: null,
+            message: 'Failed to parse the User Submission',
+          };
+        }
+        rows.push(parsedChunk.data);
+      }
+      return {
+        success: true,
+        data: rows,
+        message: 'User Submission Parsed Successfully',
+      };
+    } catch (err) {
+      logger.warn('Failed to parse CSV object from MinIO', {
+        bucketName,
+        path,
+        error: serializeError(err),
+      });
+      return {
+        success: false,
+        data: null,
+        message: 'Failed to parse the User Submission',
+      };
     }
-    return {
-      success,
-      data: rows,
-      message: success
-        ? 'User Submission Parsed Successfully'
-        : 'Failed to parse the User Submission',
-    };
   }
 
   async insertObject(
     bucketName: string,
     path: string,
     stream: Stream.Readable | Buffer<ArrayBufferLike>,
-    size: number
+    size: number,
   ) {
     await minioClient.putObject(bucketName, path, stream, size, {
       lastUpdated: new Date().toDateString(),

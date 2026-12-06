@@ -128,7 +128,7 @@ const SubmissionDetails = ({ submissions }: { submissions: Submission[] }) => {
     useState<Submission | null>(null);
 
   return (
-    <div className="w-[95%] mx-auto">
+    <div className="w-full">
       {/* ── table ── */}
       <div
         className="rounded-xl overflow-hidden"

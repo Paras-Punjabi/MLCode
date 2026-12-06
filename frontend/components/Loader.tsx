@@ -2,10 +2,10 @@ import { Spinner } from "@/components/ui/spinner";
 
 const Loader = () => {
   return (
-    <div className="absolute w-screen flex justify-center items-center h-screen">
-        <Spinner className="size-18" />
-      </div>
-  )
-}
+    <div className="flex flex-1 w-full min-h-[60vh] items-center justify-center">
+      <Spinner className="size-12 text-primary" />
+    </div>
+  );
+};
 
-export default Loader
+export default Loader;

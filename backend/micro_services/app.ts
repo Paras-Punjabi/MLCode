@@ -1,11 +1,15 @@
+import http from 'http';
 import problemServiceApp from './problem-service/app';
 import apiGatewayServiceApp from './api-gateway-service/app';
 import submissionServiceApp from './submission-service/app';
 import containerServiceApp from './container-service/app';
 import SubmissionServiceKafkaConsumer from './submission-service/kafka/consumer';
 import config from './configs/dotenv.config';
+import { createLogger, serializeError } from './configs/logger.config';
 
-let serviceAppMapping = {
+const logger = createLogger('bootstrap');
+
+const serviceAppMapping = {
   'api-gateway-service': apiGatewayServiceApp,
   'problem-service': problemServiceApp,
   'submission-service': submissionServiceApp,
@@ -13,18 +17,68 @@ let serviceAppMapping = {
   'consumer-service': new SubmissionServiceKafkaConsumer(),
 };
 
-let serviceMap = new Map(Object.entries(serviceAppMapping));
-let services = config.CURRENT_SERVICE.split(',');
+const serviceMap = new Map(Object.entries(serviceAppMapping));
+const services = config.CURRENT_SERVICE.split(',').filter(Boolean);
+const activeServers: http.Server[] = [];
 
 for (let i = 0; i < services.length; i++) {
-  let [service, port] = services[i].split(':');
-  let app = serviceMap.get(service);
+  const [service, port] = services[i].split(':');
+  const app = serviceMap.get(service);
+
+  if (!app) {
+    logger.warn('Unknown service configured in CURRENT_SERVICE', {
+      entry: services[i],
+    });
+    continue;
+  }
 
   if (port) {
-    app?.listen(Number(port), () => {
-      console.log(`${services[i]} started on port ${port}`);
+    const server = app.listen(Number(port), () => {
+      logger.info(`Service started`, {
+        serviceName: service,
+        port: Number(port),
+        developmentMode: config.DEVELOPMENT_MODE,
+      });
     });
+    if (server instanceof http.Server) {
+      activeServers.push(server);
+    }
   } else if (app instanceof SubmissionServiceKafkaConsumer) {
-    app?.listen();
+    app.listen().catch((err) => {
+      logger.error('Failed to start Kafka consumer service', {
+        serviceName: service,
+        error: serializeError(err),
+      });
+    });
   }
 }
+
+function shutdown(signal: string) {
+  logger.info('Shutdown signal received, closing servers', { signal });
+  if (activeServers.length === 0) {
+    process.exit(0);
+  }
+  let closed = 0;
+  for (const server of activeServers) {
+    server.close(() => {
+      closed++;
+      if (closed >= activeServers.length) {
+        logger.info('All servers closed cleanly');
+        process.exit(0);
+      }
+    });
+  }
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('unhandledRejection', (reason) => {
+  logger.error('Unhandled Promise Rejection', {
+    error: serializeError(reason),
+  });
+});
+process.on('uncaughtException', (err) => {
+  logger.error('Uncaught Exception', {
+    error: serializeError(err),
+  });
+});

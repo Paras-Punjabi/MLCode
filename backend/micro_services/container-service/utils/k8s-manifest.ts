@@ -43,7 +43,18 @@ export function getDeploymentManifestJSON(
             {
               name: `notebook-pod-${sessionId}`,
               image: config.NOTEBOOK_DOCKER_IMAGE,
-              imagePullPolicy: 'Always',
+              imagePullPolicy:
+                config.DEVELOPMENT_MODE === 'local' ? 'IfNotPresent' : 'Always',
+              resources: {
+                requests: {
+                  cpu: '250m',
+                  memory: '512Mi',
+                },
+                limits: {
+                  cpu: '1000m',
+                  memory: '2Gi',
+                },
+              },
               env: [
                 {
                   name: 'MINIO_ACCESS_KEY',

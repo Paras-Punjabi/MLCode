@@ -34,6 +34,10 @@ export default {
   CLERK_PRO_MEMBER_ROLE: process.env.CLERK_PRO_MEMBER_ROLE! || 'org:pro_member',
   CLERK_ADMIN_ROLE: process.env.CLERK_ADMIN_ROLE! || 'org:admin',
   CLERK_USER_ROLE: process.env.CLERK_USER_ROLE! || 'org:user',
+  MEMBER_MAX_NOTEBOOK_SESSIONS:
+    parseInt(process.env.MEMBER_MAX_NOTEBOOK_SESSIONS || '1', 10) || 1,
+  PRO_MEMBER_MAX_NOTEBOOK_SESSIONS:
+    parseInt(process.env.PRO_MEMBER_MAX_NOTEBOOK_SESSIONS || '5', 10) || 5,
 
   SERVICES: {
     'problem-service': process.env.PROBLEM_SERVICE_URL!,
@@ -48,7 +52,7 @@ export default {
   NAMESPACE: process.env.NAMESPACE! || 'mlcode',
   NOTEBOOK_DOCKER_IMAGE:
     process.env.NOTEBOOK_DOCKER_IMAGE! ||
-    'paraspunjabi2002/mlcode_notebook:1.1.0',
+    'paraspunjabi2002/mlcode_notebook:1.2.0',
 
   DEVELOPMENT_MODE: process.env.DEVELOPMENT_MODE! || 'local', // 'local' || 'production'
 };

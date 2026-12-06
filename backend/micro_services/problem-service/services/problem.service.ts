@@ -1,7 +1,7 @@
 import { LFURedisCache, RedisCache } from '../services/redis.service';
 import { eq, count, max } from 'drizzle-orm';
 import db from '../../database/connector';
-import { problemLevelEnum, problemsTable } from '../../database/schema';
+import { problemsTable } from '../../database/schema';
 
 type InsertedProblemType = typeof problemsTable.$inferSelect;
 type ProblemLevelType = NonNullable<InsertedProblemType['problemLevel']>;
@@ -18,59 +18,64 @@ export default class ProblemService {
   async getProblemsCountByLevel(): Promise<
     { count: number; problemLevel: string }[]
   > {
-    let totalProblemsCache = await this.redisCache.get(
-      'total_problems_by_level'
+    const totalProblemsCache = await this.redisCache.get(
+      'total_problems_by_level',
     );
-    if (totalProblemsCache) {
-      let data: { count: number; problemLevel: string }[] = [];
-      totalProblemsCache.split(';').forEach((item) => {
-        let [level, count] = item.split('=');
-        data.push({ count: parseInt(count), problemLevel: level });
-      });
-      return data;
+    if (totalProblemsCache !== null) {
+      try {
+        const parsed = JSON.parse(totalProblemsCache);
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      } catch {
+        // Ignore malformed legacy cache entry and recompute from DB
+      }
     }
+
     const data = await db
       .select({ count: count(), problemLevel: problemsTable.problemLevel })
       .from(problemsTable)
       .groupBy(problemsTable.problemLevel);
 
-    let cacheData = '';
-
-    data.forEach((item) => {
-      cacheData += `${item.problemLevel}=${item.count};`;
-    });
-    cacheData = cacheData.slice(0, -1);
-
-    await this.redisCache.set('total_problems_by_level', 300, cacheData);
+    await this.redisCache.set(
+      'total_problems_by_level',
+      300,
+      JSON.stringify(data),
+    );
 
     return data;
   }
 
-  async getProblemsCount() {
-    let totalProblemsCache = await this.redisCache.get('total_problems');
-    if (totalProblemsCache) return parseInt(totalProblemsCache);
-    let totalProblems;
-    let totalProblemsResult = await db
+  async getProblemsCount(): Promise<number> {
+    const totalProblemsCache = await this.redisCache.get('total_problems');
+    if (totalProblemsCache !== null) {
+      const parsed = Number.parseInt(totalProblemsCache, 10);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+
+    const totalProblemsResult = await db
       .select({ count: count() })
       .from(problemsTable);
 
-    if (totalProblemsResult.length > 0) {
-      totalProblems = totalProblemsResult[0].count;
+    const totalProblems =
+      totalProblemsResult.length > 0 ? totalProblemsResult[0].count : 0;
 
-      await this.redisCache.set(
-        'total_problems',
-        300,
-        totalProblems.toString()
-      );
-    } else totalProblems = 0;
+    await this.redisCache.set(
+      'total_problems',
+      300,
+      totalProblems.toString(),
+    );
+
     return totalProblems;
   }
 
   async getProblems(page: number, limit: number) {
-    let totalProblems = await this.getProblemsCount();
-    let totalPages = Math.ceil(totalProblems / limit);
+    const totalProblems = await this.getProblemsCount();
+    const totalPages = Math.ceil(totalProblems / limit);
 
-    let data = await db
+    const data = await db
       .select()
       .from(problemsTable)
       .offset((page - 1) * limit)
@@ -80,15 +85,21 @@ export default class ProblemService {
     return { data, totalProblems, totalPages };
   }
 
-  async getProblemBySlug(problemSlug: string) {
-    let data = await this.lfuRedis.get(problemSlug);
-    if (data == null) {
-      data = await db
-        .select()
-        .from(problemsTable)
-        .where(eq(problemsTable.problemSlug, problemSlug));
+  async getProblemBySlug(problemSlug: string): Promise<InsertedProblemType[]> {
+    const cached = await this.lfuRedis.get<InsertedProblemType[]>(problemSlug);
+    if (Array.isArray(cached) && cached.length > 0) {
+      return cached;
+    }
+
+    const data = await db
+      .select()
+      .from(problemsTable)
+      .where(eq(problemsTable.problemSlug, problemSlug));
+
+    if (data.length > 0) {
       await this.lfuRedis.push(problemSlug, data);
     }
+
     return data;
   }
 
@@ -97,7 +108,7 @@ export default class ProblemService {
     problemName: string,
     problemDesc: string,
     problemTags: string,
-    problemLevel: ProblemLevelType
+    problemLevel: ProblemLevelType,
   ) {
     const problemNumberData = await db
       .select({ maxProblemNumber: max(problemsTable.problemNumber) })
@@ -118,8 +129,10 @@ export default class ProblemService {
         problemTags,
       })
       .returning();
-    await this.redisCache.remove('total_problems_by_level');
-    await this.redisCache.remove('total_problems');
+    await Promise.all([
+      this.redisCache.remove('total_problems_by_level'),
+      this.redisCache.remove('total_problems'),
+    ]);
     return data;
   }
 
@@ -128,18 +141,22 @@ export default class ProblemService {
     problemName: string,
     problemDesc: string,
     problemTags: string,
-    problemLevel: ProblemLevelType
+    problemLevel: ProblemLevelType,
   ) {
     const data = await db
       .update(problemsTable)
       .set({
-        problemSlug,
         problemDesc,
         problemLevel,
         problemName,
         problemTags,
       })
+      .where(eq(problemsTable.problemSlug, problemSlug))
       .returning();
+    await Promise.all([
+      this.lfuRedis.remove(problemSlug),
+      this.redisCache.remove('total_problems_by_level'),
+    ]);
     return data;
   }
 }

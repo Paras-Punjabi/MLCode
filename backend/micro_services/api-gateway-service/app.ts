@@ -1,75 +1,79 @@
 import http from 'http';
+import { createLogger, serializeError } from '../configs/logger.config';
+import { requestContext } from '../utils/request-context';
 import expressApp from './expressApp';
-import { verifySession } from './utils/clerk.utils';
-import { notebookProxyServer } from './services/proxy.service';
+import {
+  proxyNotebookHttpRequest,
+  proxyNotebookWsUpgrade,
+  resolveRequestId,
+} from './utils/notebook-proxy.utils';
 
+const logger = createLogger('api-gateway-server');
 const server = http.createServer();
+
+server.on('clientError', (err, socket) => {
+  logger.warn('HTTP client socket error', { error: serializeError(err) });
+  if (socket.writable) {
+    socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+  }
+  socket.destroy();
+});
 
 server.on(
   'request',
   async (req: http.IncomingMessage, res: http.ServerResponse) => {
-    if (req.url?.startsWith('/notebook')) {
-      const reqURLArray = req.url.split('/');
-      const authResponse = await verifySession(req);
+    req.on('error', (err) => {
+      logger.warn('Incoming request stream error', {
+        path: req.url,
+        error: serializeError(err),
+      });
+    });
+    res.on('error', (err) => {
+      logger.warn('Outgoing response stream error', {
+        path: req.url,
+        error: serializeError(err),
+      });
+    });
 
-      if (authResponse.success && reqURLArray.length >= 2) {
-        const sessionId = reqURLArray[2];
-        notebookProxyServer.web(
-          req,
-          res,
-          {
-            target: 'http://localhost:8888', // `http://notebook-service-${sessionId}:8888`
-          },
-          (_err) => {
-            res.writeHead(503, {
-              'Content-Type': 'text/plain',
-            });
-            res.write(
-              JSON.stringify({
-                success: false,
-                statusCode: 503,
-                session: null,
-                message: 'Session Not Reachable',
-              })
-            );
-            res.end();
-          }
-        );
-      } else {
-        res.writeHead(authResponse.statusCode, {
-          'Content-Type': 'text/plain',
-        });
-        res.write(JSON.stringify(authResponse));
-        res.end();
-      }
+    if (req.url?.startsWith('/notebook')) {
+      const requestId = resolveRequestId(req);
+      res.setHeader('x-request-id', requestId);
+      const startTime = process.hrtime.bigint();
+
+      await requestContext.run({ requestId }, () =>
+        proxyNotebookHttpRequest(req, res, startTime),
+      );
     } else {
       expressApp(req, res);
     }
-  }
+  },
 );
 
 server.on('upgrade', async (req, socket, head) => {
-  if (req.url?.startsWith('/notebook')) {
-    const reqURLArray = req.url.split('/');
-    const { success } = await verifySession(req);
+  socket.on('error', (err) => {
+    logger.warn('WebSocket client socket error', {
+      path: req.url,
+      error: serializeError(err),
+    });
+    socket.destroy();
+  });
+  req.on('error', (err) => {
+    logger.warn('WebSocket upgrade request error', {
+      path: req.url,
+      error: serializeError(err),
+    });
+    socket.destroy();
+  });
 
-    if (success && reqURLArray.length >= 2) {
-      const sessionId = reqURLArray[2];
-      notebookProxyServer.ws(
-        req,
-        socket,
-        head,
-        {
-          target: 'http://localhost:8888', // `http://notebook-service-${sessionId}:8888`
-        },
-        (_err) => {
-          socket.destroy();
-        }
-      );
-    } else {
-      socket.destroy();
-    }
+  if (!req.url?.startsWith('/notebook')) {
+    socket.destroy();
+    return;
   }
+
+  const requestId = resolveRequestId(req);
+  await requestContext.run({ requestId }, () =>
+    proxyNotebookWsUpgrade(req, socket, head),
+  );
 });
 
 export default server;

@@ -4,12 +4,31 @@ import {
   EachMessageHandler,
   EachMessagePayload,
   Kafka,
+  Partitioners,
   Producer,
   ProducerConfig,
   TopicPartitionOffsetAndMetadata,
   logLevel,
 } from 'kafkajs';
 import config from '../../configs/dotenv.config';
+import { createLogger, serializeError } from '../../configs/logger.config';
+
+const logger = createLogger('kafka-service');
+
+const toWinstonLevel = (level: logLevel): string => {
+  switch (level) {
+    case logLevel.ERROR:
+    case logLevel.NOTHING:
+      return 'error';
+    case logLevel.WARN:
+      return 'warn';
+    case logLevel.INFO:
+      return 'info';
+    case logLevel.DEBUG:
+    default:
+      return 'debug';
+  }
+};
 
 export type MessageType = {
   userId: string;
@@ -22,16 +41,26 @@ export class KafkaService {
     this.kafka = new Kafka({
       brokers: config.KAFKA_BROKERS.split(','),
       clientId: 'mlcode-kafka',
-      logLevel: logLevel.NOTHING,
+      logLevel: logLevel.WARN,
+      logCreator:
+        () =>
+        ({ namespace, level, log }) => {
+          const { message, ...extra } = log;
+          const prefix = namespace ? `[kafkajs:${namespace}]` : '[kafkajs]';
+          logger.log(toWinstonLevel(level), `${prefix} ${message}`, extra);
+        },
     });
   }
 
-  protected getKafkaProducer(config: ProducerConfig) {
-    return this.kafka.producer(config);
+  protected getKafkaProducer(producerConfig: ProducerConfig) {
+    return this.kafka.producer({
+      createPartitioner: Partitioners.LegacyPartitioner,
+      ...producerConfig,
+    });
   }
 
-  protected getKafkaConsumer(config: ConsumerConfig) {
-    return this.kafka.consumer(config);
+  protected getKafkaConsumer(consumerConfig: ConsumerConfig) {
+    return this.kafka.consumer(consumerConfig);
   }
 }
 
@@ -40,9 +69,9 @@ export class KafkaProducer extends KafkaService {
   protected kafkaTopic: string;
   protected isConnected: boolean;
 
-  constructor(config: ProducerConfig, kafkaTopic: string) {
+  constructor(producerConfig: ProducerConfig, kafkaTopic: string) {
     super();
-    this.producer = this.getKafkaProducer(config);
+    this.producer = this.getKafkaProducer(producerConfig);
     this.kafkaTopic = kafkaTopic;
     this.isConnected = false;
   }
@@ -50,19 +79,24 @@ export class KafkaProducer extends KafkaService {
   async connect() {
     if (this.isConnected) return;
     await this.producer.connect();
+    this.isConnected = true;
   }
 
   async push(message: MessageType) {
     await this.connect();
-    let messageValue = JSON.stringify(message);
-    this.producer
-      .send({
+    const messageValue = JSON.stringify(message);
+    try {
+      await this.producer.send({
         topic: this.kafkaTopic,
         messages: [{ value: messageValue }],
-      })
-      .catch((err) => {
-        console.log(`Error: ${err}`);
       });
+    } catch (err) {
+      logger.error('Kafka producer failed to send message', {
+        topic: this.kafkaTopic,
+        error: serializeError(err),
+      });
+      throw err;
+    }
   }
 
   async disconnect() {
@@ -77,18 +111,20 @@ export class KafkaConsumer extends KafkaService {
   protected isConnected: boolean;
   protected kafkaTopics: string[];
 
-  constructor(config: ConsumerConfig, kafkaTopics: string[]) {
+  constructor(consumerConfig: ConsumerConfig, kafkaTopics: string[]) {
     super();
-    this.consumer = this.getKafkaConsumer(config);
+    this.consumer = this.getKafkaConsumer(consumerConfig);
     this.isConnected = false;
     this.kafkaTopics = kafkaTopics;
   }
+
   async connect() {
     if (this.isConnected) return;
     await this.consumer.connect();
     await this.consumer.subscribe({ topics: this.kafkaTopics });
     this.isConnected = true;
   }
+
   async disconnect() {
     if (!this.isConnected) return;
     await this.consumer.disconnect();
@@ -97,12 +133,15 @@ export class KafkaConsumer extends KafkaService {
 
   async listen(callback: EachMessageHandler) {
     await this.connect();
-    this.consumer.run({
+    await this.consumer.run({
       autoCommit: false,
       eachMessage: async (payload: EachMessagePayload) => {
-        console.log(
-          `Topic: ${payload.topic} Message: ${payload.message.value?.toString()} Partition: ${payload.partition} Offset: ${payload.message.offset}`
-        );
+        logger.debug('Kafka message received', {
+          topic: payload.topic,
+          partition: payload.partition,
+          offset: payload.message.offset,
+          value: payload.message.value?.toString(),
+        });
         await callback(payload);
       },
     });

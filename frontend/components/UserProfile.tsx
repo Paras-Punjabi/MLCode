@@ -1,15 +1,26 @@
 "use client";
 import React, { useRef, useState } from "react";
 import type { UserResource } from "@clerk/types";
-import { Camera } from "lucide-react";
+import { Camera, CheckCircle2, KeyRound, User as UserIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { useAuth } from "@/contexts/auth.context";
+import { getMembershipTierInfo } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { toast } from "sonner";
 
 const UserProfile = ({ user }: { user: UserResource }) => {
+  const { role } = useAuth();
+  const tierInfo = getMembershipTierInfo(role);
   const [name, setName] = useState<string>(user.fullName || "");
   const [username, setUsername] = useState<string>(user.username || "");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -18,9 +29,11 @@ const UserProfile = ({ user }: { user: UserResource }) => {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
 
   const handleSaveChanges = async () => {
-    const nameArray: string[] = name.split(" ");
+    const nameArray: string[] = name.trim().split(/\s+/).filter(Boolean);
     let changes = 0;
     const updates: {
       firstName?: string;
@@ -28,10 +41,10 @@ const UserProfile = ({ user }: { user: UserResource }) => {
       username?: string;
     } = {};
 
-    if (nameArray.length == 1) {
+    if (nameArray.length === 1) {
       updates.firstName = nameArray[0];
       changes++;
-    } else if (nameArray.length > 0) {
+    } else if (nameArray.length > 1) {
       updates.firstName = nameArray[0];
       updates.lastName = nameArray.slice(1).join(" ");
       changes += 2;
@@ -42,53 +55,62 @@ const UserProfile = ({ user }: { user: UserResource }) => {
       changes++;
     }
 
+    setSavingProfile(true);
     try {
       if (changes) await user?.update(updates);
       if (profileImage) {
-        user?.setProfileImage({ file: profileImage });
+        await user?.setProfileImage({ file: profileImage });
       }
-      toast.success("Profile Updated 🎉🎉", {
+      toast.success("Profile updated successfully", {
         position: "bottom-right",
         dismissible: true,
       });
     } catch (err) {
-      console.log(err);
-      toast.error("Error Occured ❌❌", {
+      console.error(err);
+      toast.error("Failed to update profile", {
         position: "bottom-right",
         dismissible: true,
       });
+    } finally {
+      setSavingProfile(false);
     }
   };
 
   const handleSavePassword = async () => {
     if (newPassword !== confirmPassword) {
-      toast.error("Passwords are not same ❌", {
+      toast.error("Passwords do not match", {
         position: "bottom-right",
         dismissible: true,
       });
       return;
     }
+    setSavingPassword(true);
     try {
       await user?.updatePassword({
         currentPassword: currentPassword,
         newPassword: newPassword,
         signOutOfOtherSessions: true,
       });
-      toast.success("Passwords changed successfully 🎉", {
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      toast.success("Password changed successfully", {
         position: "bottom-right",
         dismissible: true,
       });
     } catch (err) {
-      console.log(err);
-      toast.error("Error Occured ❌❌", {
+      console.error(err);
+      toast.error("Failed to update password", {
         position: "bottom-right",
         dismissible: true,
       });
+    } finally {
+      setSavingPassword(false);
     }
   };
 
   const selectProfileImage = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files?.length == 0) return;
+    if (e.target.files?.length === 0) return;
     const file = e.target.files?.[0];
     const fr = new FileReader();
     fr.onloadend = () => {
@@ -101,162 +123,185 @@ const UserProfile = ({ user }: { user: UserResource }) => {
   };
 
   return (
-    <>
-      <div className="flex-1 space-y-6">
-        <Card className="bg-slate-800/50 border-slate-700">
-          <CardHeader>
-            <CardTitle className="text-white tracking-wide uppercase text-2xl">User Profile</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-start gap-8 mb-6">
-              <div className="relative">
-                <Avatar className="w-32 h-32">
-                  <AvatarImage src={imageURL} alt={name} />
-                </Avatar>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  ref={fileRef}
-                  onChange={selectProfileImage}
-                />
-                <button className="absolute bottom-0 right-0 w-10 h-10 bg-purple-600 rounded-full flex items-center justify-center hover:bg-purple-700 transition-colors">
-                  <Camera
-                    className="w-5 h-5 text-white cursor-pointer"
-                    onClick={() => {
-                      if (fileRef) fileRef.current?.click();
-                    }}
-                  />
-                </button>
+    <div className="flex-1 space-y-6">
+      <Card>
+        <CardHeader className="border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-xl">
+              <UserIcon className="size-5 text-primary" />
+              User Profile
+            </CardTitle>
+            <CardDescription>
+              Update your avatar, display name, and public username.
+            </CardDescription>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-center">
+            <Badge
+              variant="outline"
+              className={`text-xs font-semibold ${tierInfo.badgeClass}`}
+            >
+              {tierInfo.label}
+            </Badge>
+            <span className="text-xs text-muted-foreground">
+              Max {tierInfo.maxNotebooks} notebook
+              {tierInfo.maxNotebooks === 1 ? "" : "s"}
+            </span>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-2">
+          <div className="mb-6 flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-8">
+            <div className="relative shrink-0">
+              <Avatar className="size-28 border-2 border-primary/30 shadow-md">
+                <AvatarImage src={imageURL} alt={name} />
+              </Avatar>
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                ref={fileRef}
+                onChange={selectProfileImage}
+              />
+              <button
+                type="button"
+                aria-label="Change profile photo"
+                onClick={() => fileRef.current?.click()}
+                className="absolute bottom-0 right-0 flex size-9 cursor-pointer items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-sm transition-transform hover:scale-105"
+              >
+                <Camera className="size-4" />
+              </button>
+            </div>
+
+            <div className="w-full flex-1 space-y-4">
+              <div>
+                <h3 className="text-lg font-semibold">
+                  {name || username || "MLCode User"}
+                </h3>
+                {username && (
+                  <p className="text-sm text-muted-foreground">@{username}</p>
+                )}
               </div>
-              <div className="flex-1 space-y-4">
-                <h3 className="text-xl text-white font-semibold">{name}</h3>
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="name" className="text-slate-300">
-                      Full Name
-                    </Label>
-                    <Input
-                      id="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      className="bg-slate-900/50 border-slate-600 text-white mt-1"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="username" className="text-slate-300">
-                      Username
-                    </Label>
-                    <Input
-                      id="username"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="bg-slate-900/50 border-slate-600 text-white mt-1"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="email" className="text-slate-300">
-                      Email
-                    </Label>
-                    <Input
-                      id="email"
-                      disabled={true}
-                      type="email"
-                      value={
-                        user?.primaryEmailAddress
-                          ? String(user.primaryEmailAddress)
-                          : ""
-                      }
-                      className="bg-slate-900/50 border-slate-600 text-white mt-1"
-                    />
-                  </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="name">Full Name</Label>
+                  <Input
+                    id="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your name"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="username">Username</Label>
+                  <Input
+                    id="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="username"
+                  />
                 </div>
               </div>
-            </div>
-            <div className="flex justify-end items-center">
-              <Button
-                onClick={handleSaveChanges}
-                className="cursor-pointer bg-linear-to-r from-cyan-500 to-purple-600 hover:from-cyan-600 hover:to-purple-700 text-white"
-              >
-                Save Changes
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
 
-        {user?.passwordEnabled && (
-          <Card className="bg-slate-800/50 border-slate-700">
-            <CardHeader>
-              <CardTitle className="text-white text-2xl">
-                Change Password
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <form>
-                <Label htmlFor="current-password" className="text-slate-300">
-                  Current Password
-                </Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Email</Label>
                 <Input
-                  id="current-password"
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="bg-slate-900/50 border-slate-600 text-white mt-1"
-                  placeholder="*********"
+                  id="email"
+                  disabled={true}
+                  type="email"
+                  value={
+                    user?.primaryEmailAddress
+                      ? String(user.primaryEmailAddress)
+                      : ""
+                  }
+                  className="opacity-70"
                 />
-              </form>
-              <div>
-                <Label htmlFor="new-password" className="text-slate-300">
-                  New Password
-                </Label>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end border-t border-border pt-4">
+            <Button
+              onClick={handleSaveChanges}
+              disabled={savingProfile}
+              className="cursor-pointer"
+            >
+              {savingProfile ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {user?.passwordEnabled && (
+        <Card>
+          <CardHeader className="border-b border-border">
+            <CardTitle className="flex items-center gap-2 text-xl">
+              <KeyRound className="size-5 text-primary" />
+              Change Password
+            </CardTitle>
+            <CardDescription>
+              Updating your password will sign out your other active sessions.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="current-password">Current Password</Label>
+              <Input
+                id="current-password"
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="new-password">New Password</Label>
                 <Input
                   id="new-password"
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="bg-slate-900/50 border-slate-600 text-white mt-1"
-                  placeholder="*********"
+                  placeholder="••••••••"
                 />
               </div>
-              <div>
-                <Label htmlFor="confirm-password" className="text-slate-300">
-                  Confirm New Password
-                </Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="confirm-password">Confirm New Password</Label>
                 <Input
                   id="confirm-password"
                   type="password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="bg-slate-900/50 border-slate-600 text-white mt-1"
-                  placeholder="*********"
+                  placeholder="••••••••"
                 />
               </div>
-              {newPassword !== "" && (
-                <span
-                  className={`text-sm font-medium ${
-                    newPassword === confirmPassword
-                      ? "text-green-500"
-                      : "text-red-500"
-                  }`}
-                >
-                  {newPassword === confirmPassword
-                    ? "Passwords match"
-                    : "Passwords do not match"}
-                </span>
-              )}
-              <div className="flex justify-end pt-2">
-                <Button
-                  onClick={handleSavePassword}
-                  className="cursor-pointer bg-linear-to-r from-cyan-500 to-purple-600 hover:from-cyan-600 hover:to-purple-700 text-white"
-                >
-                  Save Password
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </>
+            </div>
+            {newPassword !== "" && (
+              <p
+                className={`flex items-center gap-1.5 text-xs font-medium ${
+                  newPassword === confirmPassword
+                    ? "text-emerald-400"
+                    : "text-rose-400"
+                }`}
+              >
+                <CheckCircle2 className="size-3.5" />
+                {newPassword === confirmPassword
+                  ? "Passwords match"
+                  : "Passwords do not match"}
+              </p>
+            )}
+            <div className="flex justify-end border-t border-border pt-4">
+              <Button
+                onClick={handleSavePassword}
+                disabled={savingPassword}
+                className="cursor-pointer"
+              >
+                {savingPassword ? "Updating..." : "Save Password"}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   );
 };
 

@@ -1,4 +1,5 @@
 "use client";
+import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUser, RedirectToSignIn } from "@clerk/nextjs";
 import Loader from "@/components/Loader";
@@ -7,13 +8,18 @@ import { SlNotebook } from "react-icons/sl";
 import { Card, CardContent } from "@/components/ui/card";
 import UserProfile from "@/components/UserProfile";
 import NotebooksList from "@/components/NotebooksList";
+import { Badge } from "@/components/ui/badge";
+import { useAuth } from "@/contexts/auth.context";
+import { cn, getMembershipTierInfo } from "@/lib/utils";
 
 type Tab = "profile" | "notebooks";
 
 const VALID_TABS: Tab[] = ["profile", "notebooks"];
 
-const AccountSettings = () => {
+function AccountSettingsContent() {
   const { user, isLoaded, isSignedIn } = useUser();
+  const { role } = useAuth();
+  const tierInfo = getMembershipTierInfo(role);
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -39,55 +45,69 @@ const AccountSettings = () => {
   ];
 
   return (
-    <>
-      <div className="from-slate-900 via-purple-900 to-slate-900 page-gutter-x page-container">
-        <div className="max-w-6xl mx-auto">
-          <div className="mb-6">
-            <h1 className="text-4xl font-bold text-white mb-2">
-              Account Settings
-            </h1>
+    <div className="page-container page-gutter-x py-6 md:py-8">
+      <div className="mb-6 flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-3xl font-bold tracking-tight">Account Settings</h1>
+            <Badge
+              variant="outline"
+              className={`text-xs font-semibold ${tierInfo.badgeClass}`}
+            >
+              {tierInfo.label}
+            </Badge>
           </div>
-
-          <div className="flex gap-8">
-            {/* Sidebar nav */}
-            <div className="w-64 shrink-0">
-              <Card className="bg-slate-800/50 border-slate-700">
-                <CardContent className="space-y-1 pt-4">
-                  {navItems.map(({ id, label, icon }) => (
-                    <button
-                      key={id}
-                      onClick={() => setActiveTab(id)}
-                      className={`cursor-pointer w-full text-left px-3 py-2 rounded-md flex items-center gap-3 transition-colors ${
-                        activeTab === id
-                          ? "bg-slate-700 text-white font-medium"
-                          : "text-slate-300 hover:bg-slate-700/50"
-                      }`}
-                    >
-                      <span className="text-lg">{icon}</span>
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </CardContent>
-              </Card>
-            </div>
-
-            {/* Content panel */}
-            <div className="flex-1 min-w-0">
-              {activeTab === "profile" && user && <UserProfile user={user} />}
-
-              {/* TODO: Render Notebooks component here */}
-              {activeTab === "notebooks" && user && (
-                <NotebooksList
-                  isSignedIn={isSignedIn}
-                  isLoaded={isLoaded}
-                  userId={user.id}
-                />
-              )}
-            </div>
-          </div>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage your profile details, security, and active notebook sessions (up to{" "}
+            {tierInfo.maxNotebooks} concurrent notebook
+            {tierInfo.maxNotebooks === 1 ? "" : "s"}).
+          </p>
         </div>
       </div>
-    </>
+
+      <div className="flex flex-col gap-6 md:flex-row md:gap-8">
+        <aside className="w-full shrink-0 md:w-64">
+          <Card>
+            <CardContent className="flex flex-row gap-1.5 p-2 md:flex-col">
+              {navItems.map(({ id, label, icon }) => (
+                <button
+                  key={id}
+                  onClick={() => setActiveTab(id)}
+                  className={cn(
+                    "flex flex-1 cursor-pointer items-center gap-3 rounded-lg px-3.5 py-2.5 text-left text-sm font-medium transition-colors md:flex-none",
+                    activeTab === id
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                  )}
+                >
+                  <span className="text-base">{icon}</span>
+                  <span>{label}</span>
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </aside>
+
+        <div className="flex-1 min-w-0">
+          {activeTab === "profile" && user && <UserProfile user={user} />}
+          {activeTab === "notebooks" && user && (
+            <NotebooksList
+              isSignedIn={isSignedIn}
+              isLoaded={isLoaded}
+              userId={user.id}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const AccountSettings = () => {
+  return (
+    <Suspense fallback={<Loader />}>
+      <AccountSettingsContent />
+    </Suspense>
   );
 };
 

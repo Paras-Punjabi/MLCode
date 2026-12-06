@@ -5,15 +5,18 @@ export function getZodDataType(dataType: string) {
     case 'string':
       return z.string();
     case 'number':
-      return z.coerce.number();
+      return z.preprocess(
+        (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+        z.coerce.number().finite(),
+      );
     default:
       return z.string();
   }
 }
 
 export function getZodSchema(schema: Record<string, string>) {
-  let zodSchema: Record<string, z.ZodTypeAny> = {};
-  for (let item of Object.keys(schema)) {
+  const zodSchema: Record<string, z.ZodTypeAny> = {};
+  for (const item of Object.keys(schema)) {
     zodSchema[item] = getZodDataType(schema[item]);
   }
   return z.object(zodSchema);

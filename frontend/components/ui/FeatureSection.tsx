@@ -72,8 +72,8 @@ const FeaturesSection = () => {
   return (
     <>
       {/* Feature Section */}
-      <section className="py-10 bg-muted/30 relative">
-        <div className="container">
+      <section className="py-12 md:py-16 px-4 sm:px-6 lg:px-8 bg-muted/30 relative">
+        <div className="container mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -115,8 +115,8 @@ const FeaturesSection = () => {
       </section>
 
       {/* Architecture Section */}
-      <section className="py-20 bg-muted/30 relative">
-        <div className="container">
+      <section className="py-16 md:py-20 px-4 sm:px-6 lg:px-8 bg-muted/30 relative">
+        <div className="container mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -164,9 +164,9 @@ const FeaturesSection = () => {
       </section>
 
       {/* CTA */}
-      <section className="py-24 relative overflow-hidden">
+      <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
         <div className="absolute inset-0 bg-linear-to-br from-primary/5 via-transparent to-accent/5" />
-        <div className="container relative z-10 text-center">
+        <div className="container mx-auto relative z-10 text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}

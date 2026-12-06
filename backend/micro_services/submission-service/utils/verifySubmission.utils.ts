@@ -1,7 +1,13 @@
 import MinioService from '../services/minio.service';
 import config from '../../configs/dotenv.config';
 import SubmissionService from '../services/submission.service';
+import { createLogger } from '../../configs/logger.config';
+import {
+  buildCompositeKey,
+  isValueWithinTolerance,
+} from './comparison.utils';
 
+const logger = createLogger('submission-pipeline');
 const objectStore = new MinioService();
 const submissionService = new SubmissionService();
 
@@ -20,22 +26,12 @@ export default class VerifySubmissionPipeline {
 
   convertDataToMap(
     data: Record<string, unknown>[],
-    variablesData: Record<string, string[]>
+    variablesData: Record<string, string[]>,
   ) {
-    let map = new Map<string, unknown[]>();
-    for (let item of data) {
-      let compositeKeyArray = [];
-      let compositeValueArray = [];
-
-      for (let x of variablesData['X']) {
-        compositeKeyArray.push(item[x]);
-      }
-      for (let y of variablesData['Y']) {
-        compositeValueArray.push(item[y]);
-      }
-
-      let compositeKey = compositeKeyArray.join(';');
-
+    const map = new Map<string, unknown[]>();
+    for (const item of data) {
+      const compositeKey = buildCompositeKey(item, variablesData['X']);
+      const compositeValueArray = variablesData['Y'].map((y) => item[y]);
       map.set(compositeKey, compositeValueArray);
     }
     return map;
@@ -45,22 +41,22 @@ export default class VerifySubmissionPipeline {
     answerData: Record<string, unknown>[],
     userSubmissionData: Record<string, unknown>[],
     variablesData: Record<string, string[]>,
-    submissionId: string
+    submissionId: string,
   ) {
-    let answerMap = this.convertDataToMap(answerData, variablesData);
-    let userSubmissionMap = this.convertDataToMap(
+    const answerMap = this.convertDataToMap(answerData, variablesData);
+    const userSubmissionMap = this.convertDataToMap(
       userSubmissionData,
-      variablesData
+      variablesData,
     );
 
     let testCase = 1;
-    for (let x of answerMap.keys()) {
-      let answer = answerMap.get(x) as unknown[];
-      let userSubmission = userSubmissionMap.get(x) as unknown[];
+    for (const x of answerMap.keys()) {
+      const answer = answerMap.get(x) as unknown[];
+      const userSubmission = userSubmissionMap.get(x);
 
-      let inputValues = x.split(';');
-      let inputJson = Object.fromEntries(
-        variablesData['X'].map((item, idx) => [item, inputValues[idx]])
+      const inputValues = JSON.parse(x) as unknown[];
+      const inputJson = Object.fromEntries(
+        variablesData['X'].map((item, idx) => [item, inputValues[idx]]),
       );
 
       if (!userSubmission) {
@@ -69,12 +65,12 @@ export default class VerifySubmissionPipeline {
           status: 'ATTEMPTED',
           input: JSON.stringify(inputJson),
           output: JSON.stringify(
-            Object.fromEntries(variablesData['Y'].map((item) => [item, null]))
+            Object.fromEntries(variablesData['Y'].map((item) => [item, null])),
           ),
           expected: JSON.stringify(
             Object.fromEntries(
-              variablesData['Y'].map((item, idx) => [item, answer[idx]])
-            )
+              variablesData['Y'].map((item, idx) => [item, answer[idx]]),
+            ),
           ),
           verdict: `Failed at Test Case - ${testCase}`,
         });
@@ -84,23 +80,9 @@ export default class VerifySubmissionPipeline {
 
       let flag = true;
       for (let i = 0; i < answer.length; i++) {
-        if (typeof answer[i] == 'string' || answer[i] instanceof String) {
-          if (answer[i] != userSubmission[i]) {
-            flag = false;
-            break;
-          }
-        } else if (
-          typeof answer[i] == 'number' ||
-          answer[i] instanceof Number
-        ) {
-          let deviation =
-            (Math.abs((answer[i] as number) - (userSubmission[i] as number)) /
-              (answer[i] as number)) *
-            100;
-          if (deviation > 5) {
-            flag = false;
-            break;
-          }
+        if (!isValueWithinTolerance(answer[i], userSubmission[i])) {
+          flag = false;
+          break;
         }
       }
 
@@ -111,13 +93,13 @@ export default class VerifySubmissionPipeline {
           input: JSON.stringify(inputJson),
           output: JSON.stringify(
             Object.fromEntries(
-              variablesData['Y'].map((item, idx) => [item, userSubmission[idx]])
-            )
+              variablesData['Y'].map((item, idx) => [item, userSubmission[idx]]),
+            ),
           ),
           expected: JSON.stringify(
             Object.fromEntries(
-              variablesData['Y'].map((item, idx) => [item, answer[idx]])
-            )
+              variablesData['Y'].map((item, idx) => [item, answer[idx]]),
+            ),
           ),
           verdict: `Failed at Test Case - ${testCase}`,
         });
@@ -129,6 +111,7 @@ export default class VerifySubmissionPipeline {
       }
       testCase++;
     }
+
     await submissionService.updateSubmission({
       submissionId,
       status: 'ACCEPTED',
@@ -145,53 +128,58 @@ export default class VerifySubmissionPipeline {
   }
 
   async getSchema() {
-    let schemaPath = `${this.problemSlug}/schema.json`;
+    const schemaPath = `${this.problemSlug}/schema.json`;
     return await objectStore.getParsedJSONObject(
       this.answerBucketName,
-      schemaPath
+      schemaPath,
     );
   }
 
   async getVariables() {
-    let schemaPath = `${this.problemSlug}/variables.json`;
+    const schemaPath = `${this.problemSlug}/variables.json`;
     return await objectStore.getParsedJSONObject(
       this.answerBucketName,
-      schemaPath
+      schemaPath,
     );
   }
 
   async getUserSubmissionData(schema: Record<string, string>) {
-    let submissionPath = `${this.userId}/${this.problemSlug}/submission.csv`;
+    const submissionPath = `${this.userId}/${this.problemSlug}/submission.csv`;
     return await objectStore.getParsedCSVObject(
       this.notebooksBucketName,
       submissionPath,
-      schema
+      schema,
     );
   }
 
   async getAnswerData(schema: Record<string, string>) {
-    let answerCSVPath = `${this.problemSlug}/answer.csv`;
+    const answerCSVPath = `${this.problemSlug}/answer.csv`;
     return await objectStore.getParsedCSVObject(
       this.answerBucketName,
       answerCSVPath,
-      schema
+      schema,
     );
   }
 
   async runPipeline() {
-    let { submissionId } = await submissionService.addPendingSubmission(
+    const { submissionId } = await submissionService.addPendingSubmission(
       this.userId,
-      this.problemSlug
+      this.problemSlug,
     );
 
-    // Get Schema from Object Store [ANSWERS]
-    let {
+    const {
       success: schemaSuccess,
       data: schemaData,
       message: schemaErrorMessage,
     } = await this.getSchema();
 
-    if (!schemaSuccess) {
+    if (!schemaSuccess || !schemaData) {
+      logger.warn('Submission pipeline failed: schema parsing error', {
+        submissionId,
+        userId: this.userId,
+        problemSlug: this.problemSlug,
+        reason: schemaErrorMessage,
+      });
       await submissionService.updateSubmission({
         submissionId: submissionId,
         status: 'FAILED',
@@ -200,14 +188,25 @@ export default class VerifySubmissionPipeline {
       return { success: false, message: schemaErrorMessage };
     }
 
-    // Get Variables (depenedent and independent) from Object Store [ANSWERS]
-    let {
+    const {
       success: variablesSuccess,
       data: variablesData,
       message: variablesErrorMessage,
     } = await this.getVariables();
 
-    if (!variablesSuccess) {
+    const typedVariables = variablesData as Record<string, string[]> | null;
+    if (
+      !variablesSuccess ||
+      !typedVariables ||
+      !Array.isArray(typedVariables['X']) ||
+      !Array.isArray(typedVariables['Y'])
+    ) {
+      logger.warn('Submission pipeline failed: variables parsing error', {
+        submissionId,
+        userId: this.userId,
+        problemSlug: this.problemSlug,
+        reason: variablesErrorMessage,
+      });
       await submissionService.updateSubmission({
         submissionId: submissionId,
         status: 'FAILED',
@@ -216,14 +215,19 @@ export default class VerifySubmissionPipeline {
       return { success: false, message: variablesErrorMessage };
     }
 
-    // Get answerData from Object Store [ANSWERS]
-    let {
+    const {
       success: answerSuccess,
       data: answerData,
       message: answerErrorMessage,
     } = await this.getAnswerData(schemaData);
 
     if (!answerSuccess || !answerData) {
+      logger.warn('Submission pipeline failed: answer parsing error', {
+        submissionId,
+        userId: this.userId,
+        problemSlug: this.problemSlug,
+        reason: answerErrorMessage,
+      });
       await submissionService.updateSubmission({
         submissionId: submissionId,
         status: 'FAILED',
@@ -232,14 +236,19 @@ export default class VerifySubmissionPipeline {
       return { success: false, message: answerErrorMessage };
     }
 
-    // Get userSubmissionData from Object Store [NOTEBOOKS]
-    let {
+    const {
       success: userSubmissionSuccess,
       data: userSubmissionData,
       message: userErrorMessage,
     } = await this.getUserSubmissionData(schemaData);
 
     if (!userSubmissionSuccess || !userSubmissionData) {
+      logger.warn('Submission pipeline failed: user submission parsing error', {
+        submissionId,
+        userId: this.userId,
+        problemSlug: this.problemSlug,
+        reason: userErrorMessage,
+      });
       await submissionService.updateSubmission({
         submissionId: submissionId,
         status: 'FAILED',
@@ -248,12 +257,11 @@ export default class VerifySubmissionPipeline {
       return { success: false, message: userErrorMessage };
     }
 
-    // Compare values between answer and userSubmission
     return await this.compareUserSubmissionWithAnswer(
       answerData,
       userSubmissionData,
-      variablesData,
-      submissionId
+      typedVariables,
+      submissionId,
     );
   }
 }

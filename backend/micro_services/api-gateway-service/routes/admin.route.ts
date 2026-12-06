@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import {
   createProblem,
-  getOverview,
+  getAdminUserDetails,
+  getAdminUsers,
+  getAnalytics,
+  getNotebookPodAnalytics,
+  terminateNotebookPod,
   updateProblem,
 } from '../controllers/admin.controller';
 import multer from 'multer';
@@ -14,6 +18,14 @@ router.post('/problem', multerMemoryStorage.any(), createProblem);
 
 router.put('/problem', multerMemoryStorage.any(), updateProblem);
 
-router.get('/overview', getOverview);
+router.get('/analytics', getAnalytics);
+
+router.get('/analytics/pod/:sessionId', getNotebookPodAnalytics);
+
+router.delete('/analytics/pod/:sessionId', terminateNotebookPod);
+
+router.get('/users', getAdminUsers);
+
+router.get('/users/:userId', getAdminUserDetails);
 
 export default router;

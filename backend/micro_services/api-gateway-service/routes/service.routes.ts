@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { authMiddleware } from '../middlewares/auth.middleware';
+import { authMiddleware, resolveUserRole } from '../middlewares/auth.middleware';
 import {
   containerServiceProxyServer,
   problemServiceProxyServer,
@@ -16,8 +16,13 @@ router.use('/submissions', authMiddleware, (req: Request, res: Response) => {
   submissionServiceProxyServer.web(req, res);
 });
 
-router.use('/containers', authMiddleware, (req: Request, res: Response) => {
-  containerServiceProxyServer.web(req, res);
-});
+router.use(
+  '/containers',
+  authMiddleware,
+  resolveUserRole,
+  (req: Request, res: Response) => {
+    containerServiceProxyServer.web(req, res);
+  },
+);
 
 export default router;

@@ -87,6 +87,7 @@ export default function CreateProblem({
     defaultValues: { ...initialFormState, files: null },
   });
 
+  const isEditing = Boolean(initialFormState?.problemSlug);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
 
   const problemName = useWatch({ control, name: "problemName" });
@@ -103,12 +104,13 @@ export default function CreateProblem({
       },
       { answers: [], datasets: [] } as CreateProblemFormFiles,
     );
-    const { files: _, ...rest } = data;
+    const { files: _unusedFiles, ...rest } = data;
+    void _unusedFiles;
     onSubmit({ form: rest, files: formFiles });
   };
 
   return (
-    <div className="grid grid-cols-2 gap-8">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
       <form onSubmit={handleSubmit(onValidSubmit)}>
         <FieldGroup>
           <Field>
@@ -231,6 +233,9 @@ export default function CreateProblem({
               aria-invalid={!!errors.files}
               {...register("files", {
                 validate: () => {
+                  if (isEditing && selectedFiles.length === 0) {
+                    return true;
+                  }
                   const fileNames = selectedFiles.map((f) => f.name);
                   const missing = REQ_FILES.filter(
                     (r) => !fileNames.includes(r),
@@ -288,16 +293,16 @@ export default function CreateProblem({
         </FieldGroup>
       </form>
 
-      <div>
+      <div className="min-w-0">
         {problemSlug && (
-          <div className="bg-transparent border border-input px-3 py-2 flex items-center font-mono text-sm rounded-md">
-            <span>{`/problemset/${problemSlug}`}</span>
+          <div className="bg-transparent border border-input px-3 py-2 flex items-center font-mono text-sm rounded-md mb-3 break-all">
+            <span>{`/problems/${problemSlug}`}</span>
           </div>
         )}
-        <div className="problem-preview">
+        <div className="problem-preview break-words">
           {problemName && <h1>{problemName}</h1>}
-          <div className="flex flex-row items-start justify-between my-4">
-            <div className="flex flex-row gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-2 my-4">
+            <div className="flex flex-wrap gap-2">
               {problemTags &&
                 problemTags
                   .split(",")

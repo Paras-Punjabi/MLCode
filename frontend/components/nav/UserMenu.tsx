@@ -1,4 +1,5 @@
 "use client";
+import { useSyncExternalStore } from "react";
 import { SignOutButton, UserAvatar } from "@clerk/nextjs";
 import Link from "next/link";
 import { LucideLogOut } from "lucide-react";
@@ -9,26 +10,27 @@ import {
 } from "@/components/ui/popover";
 import { Card, CardContent } from "../ui/card";
 import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
 import { useAuth } from "@/contexts/auth.context";
-import { UserResource } from "@clerk/types";
+import { getMembershipTierInfo } from "@/lib/utils";
 
-async function isAdmin(user: UserResource): Promise<boolean> {
-  if (!user) return false;
-  const data = await user.getOrganizationMemberships();
-  if (
-    data.data.length > 0 &&
-    data.data.filter((item) => item.roleName == "Admin").length > 0
-  )
-    return true;
-  return false;
-}
+const emptySubscribe = () => () => {};
 
 export default function UserMenu() {
-  const { user } = useAuth();
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
+  const { user, role } = useAuth();
+  const tierInfo = getMembershipTierInfo(role);
   const userLinks = [{ label: "Profile", href: "/profile" }];
-  const adminLinks = [{ label: "Admin", href: "/admin" }];
 
-  if (!user) return;
+  if (!isClient || !user) {
+    return (
+      <div className="size-9 rounded-full bg-muted/50" aria-hidden="true" />
+    );
+  }
   return (
     <Popover>
       <PopoverTrigger>
@@ -62,9 +64,15 @@ export default function UserMenu() {
                   },
                 }}
               />
-              <div className="font-medium">
-                <div>{user.fullName}</div>
-                <div className="text-accent">@{user.username}</div>
+              <div className="font-medium min-w-0">
+                <div className="truncate">{user.fullName}</div>
+                <div className="text-accent text-sm truncate">@{user.username}</div>
+                <Badge
+                  variant="outline"
+                  className={`mt-1 text-[10px] px-1.5 py-0 ${tierInfo.badgeClass}`}
+                >
+                  {tierInfo.label}
+                </Badge>
               </div>
             </div>
             <div className="border-b pb-2 mb-2 flex flex-col gap-2 items-stretch">
@@ -73,15 +81,6 @@ export default function UserMenu() {
                   <Link href={l.href}>{l.label}</Link>
                 </Button>
               ))}
-              {isAdmin(user).then(
-                (value: boolean) =>
-                  value &&
-                  adminLinks.map((l) => (
-                    <Button asChild key={l.href} variant="secondary" size="sm">
-                      <Link href={l.href}>{l.label}</Link>
-                    </Button>
-                  )),
-              )}
             </div>
             <SignOutButton>
               <Button

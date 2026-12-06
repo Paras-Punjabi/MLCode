@@ -5,41 +5,42 @@ import { AiOutlineCloudUpload } from "react-icons/ai";
 import { ProblemSession, type Problem } from "@/lib/types";
 import { SignedIn, SignedOut, SignInButton, useUser } from "@clerk/nextjs";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import useAxios from "@/hooks/useAxios";
 import axiosInstance from "@/configs/axios.config";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Clock } from "lucide-react";
 import { toast } from "sonner";
 import Link from "next/link";
-import { getFullAPIURL } from "@/lib/utils";
+import { getApiErrorMessage, getFullAPIURL, isRequestCanceled } from "@/lib/utils";
+import { Spinner } from "@/components/ui/spinner";
+import { Badge } from "@/components/ui/badge";
 
-const getDifficultyColor = (problemLevel: string) => {
+const getDifficultyBadgeClass = (problemLevel: string) => {
   switch (problemLevel) {
     case "EASY":
-      return "text-emerald-500";
+      return "bg-emerald-500/10 text-emerald-400 border-emerald-500/25";
     case "MEDIUM":
-      return "text-amber-500";
+      return "bg-amber-500/10 text-amber-400 border-amber-500/25";
     case "HARD":
-      return "text-rose-500";
+      return "bg-rose-500/10 text-rose-400 border-rose-500/25";
     default:
-      return "text-gray-400";
+      return "bg-muted text-muted-foreground border-border";
   }
 };
 
-const getProblemStatusColor = (problemStatus: string) => {
+const getProblemStatusBadgeClass = (problemStatus: string) => {
   switch (problemStatus) {
     case "Solved":
-      return "text-emerald-500";
+      return "bg-emerald-500/10 text-emerald-400 border-emerald-500/25";
     default:
-      return "text-[#F59E0B]";
+      return "bg-amber-500/10 text-amber-400 border-amber-500/25";
   }
 };
 
 function getSessionURL(sessionId: string) {
   if (!sessionId) return "";
-  const url = new URL(process.env.NEXT_PUBLIC_BACKEND_URL!);
-  url.pathname = `/notebook/${sessionId}/lab`;
-  return url;
+  return getFullAPIURL(`/notebook/${sessionId}/lab`);
 }
 
 function getReactComponentAccordingToPodStatus(
@@ -49,24 +50,29 @@ function getReactComponentAccordingToPodStatus(
   switch (podStatus) {
     case "Pending":
       return (
-        <Button className="bg-yellow-600 hover:bg-yellow-700  cursor-not-allowed">
-          <span className="flex items-center gap-2">
-            <Clock className="w-4 h-4" />
-            Setting Up Environment
-          </span>
+        <Button
+          disabled
+          variant="outline"
+          className="border-amber-500/30 bg-amber-500/10 text-amber-400 cursor-not-allowed gap-2"
+        >
+          <Clock className="w-4 h-4" />
+          <span>Setting Up Environment</span>
         </Button>
       );
     case "Running":
       return (
-        <Link href={getSessionURL(sessionId)} target="_blank" rel="noreferrer">
-          <Button className="bg-green-800 hover:bg-green-900 text-white cursor-pointer">
-            <span className="flex items-center">Open Session</span>
-            <MdOpenInNew className="self-center" />
-          </Button>
-        </Link>
+        <Button
+          asChild
+          className="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer gap-2"
+        >
+          <Link href={getSessionURL(sessionId)} target="_blank" rel="noreferrer">
+            <span>Open Session</span>
+            <MdOpenInNew className="size-4" />
+          </Link>
+        </Button>
       );
     default:
-      return <></>;
+      return null;
   }
 }
 
@@ -90,22 +96,38 @@ const ProblemDetails = ({
       url: `/services/containers/currentSession`,
       method: "POST",
     },
-    { manual: true, useCache: true, autoCancel: false },
+    { manual: true, useCache: false, autoCancel: false },
   );
 
   useEffect(() => {
     if (!isSignedIn && isLoaded) return;
-    if (!isLoaded || !user.id) return;
+    if (!isLoaded || !user?.id) return;
+    let cancelled = false;
+
     (async () => {
-      const { data } = await fetchCurrentSessions({
-        data: { userId: user.id },
-      });
-      const currenSession = data.data.filter(
-        (item: ProblemSession) => item.problemSlug === problem.problemSlug,
-      );
-      if (currenSession.length > 0) setSessionId(currenSession[0].sessionId);
-      setIsSessionActive(currenSession.length === 0 ? "not-active" : "active");
+      try {
+        const { data } = await fetchCurrentSessions({
+          data: { userId: user.id },
+        });
+        if (cancelled) return;
+        const sessions = Array.isArray(data?.data) ? data.data : [];
+        const currentSession = sessions.filter(
+          (item: ProblemSession) => item.problemSlug === problem.problemSlug,
+        );
+        if (currentSession.length > 0 && currentSession[0].sessionId) {
+          setSessionId(currentSession[0].sessionId);
+        }
+        setIsSessionActive(currentSession.length === 0 ? "not-active" : "active");
+      } catch (err) {
+        if (cancelled || isRequestCanceled(err)) return;
+        console.error("Failed to fetch current sessions:", err);
+        setIsSessionActive("not-active");
+      }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [isSignedIn, user, isLoaded, fetchCurrentSessions, problem.problemSlug]);
 
   useEffect(() => {
@@ -117,14 +139,18 @@ const ProblemDetails = ({
     );
 
     currentPodStatusEvent.onmessage = (event) => {
-      const parsed = JSON.parse(event.data);
+      try {
+        const parsed = JSON.parse(event.data);
 
-      if (parsed.data?.currentStatus) {
-        setPodStatus(parsed.data.currentStatus);
-      }
+        if (parsed.data?.currentStatus) {
+          setPodStatus(parsed.data.currentStatus);
+        }
 
-      if (parsed.data?.currentStatus === "Running" || !parsed.success) {
-        currentPodStatusEvent.close();
+        if (parsed.data?.currentStatus === "Running" || !parsed.success) {
+          currentPodStatusEvent.close();
+        }
+      } catch (err) {
+        console.error("Failed to parse pod status event:", err);
       }
     };
 
@@ -138,114 +164,141 @@ const ProblemDetails = ({
   }, [sessionId, isSessionActive]);
 
   const requestSession = async () => {
-    const { data: sessionData } = await axiosInstance.post(
-      "/services/containers/requestSession",
-      {
-        userId: user?.id,
-        problemSlug: problem.problemSlug,
-      },
-    );
-    if (sessionData.success) {
-      toast.success(sessionData.message);
-      setIsSessionActive("active");
-      setPodStatus("Pending");
-      setSessionId(sessionData.data.sessionId);
-    } else {
-      toast.error(sessionData.message);
+    try {
+      const { data: sessionData } = await axiosInstance.post(
+        "/services/containers/requestSession",
+        {
+          userId: user?.id,
+          problemSlug: problem.problemSlug,
+        },
+      );
+      if (sessionData?.success && sessionData?.data?.sessionId) {
+        toast.success(sessionData.message || "Session requested");
+        setIsSessionActive("active");
+        setPodStatus("Pending");
+        setSessionId(sessionData.data.sessionId);
+      } else {
+        toast.error(sessionData?.message || "Failed to start session");
+      }
+    } catch (err) {
+      if (isRequestCanceled(err)) return;
+      toast.error(
+        getApiErrorMessage(err, "Unable to start session. Server is not responding."),
+      );
     }
   };
 
   const deleteSession = async () => {
-    const { data: sessionData } = await axiosInstance.post(
-      "/services/containers/deleteSession",
-      {
-        userId: user?.id,
-        problemSlug: problem.problemSlug,
-      },
-    );
-    if (sessionData.success) {
-      toast.success(sessionData.message);
-      setIsSessionActive("not-active");
-    } else {
-      toast.error(sessionData.message);
+    try {
+      const { data: sessionData } = await axiosInstance.post(
+        "/services/containers/deleteSession",
+        {
+          userId: user?.id,
+          problemSlug: problem.problemSlug,
+        },
+      );
+      if (sessionData?.success) {
+        toast.success(sessionData.message || "Session stopped");
+        setIsSessionActive("not-active");
+        setSessionId(null);
+        setPodStatus("");
+      } else {
+        toast.error(sessionData?.message || "Failed to stop session");
+      }
+    } catch (err) {
+      if (isRequestCanceled(err)) return;
+      toast.error(
+        getApiErrorMessage(err, "Unable to stop session. Server is not responding."),
+      );
     }
   };
 
+  const tags = (problem.problemTags ?? "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+
   return (
-    <div className="backdrop-blur-custom border border-white/10 shadow-2xl p-8 rounded-2xl mt-3 w-[95%] mx-auto">
-      <div className="flex items-start justify-between mb-6">
-        <div className="flex justify-between items-center w-full">
-          <div className="flex items-center gap-3 mb-3">
-            <span className="text-gray-400 text-2xl font-mono">
-              {problem.problemNumber}
-            </span>
-            <h2 className="text-3xl font-bold text-white tracking-wider">
-              {problem.problemName}
-            </h2>
-            <span
-              className={`items-center rounded-full border px-3 py-1 text-base font-semibold transition-colors ${getDifficultyColor(problem.problemLevel)}`}
-            >
-              {problem.problemLevel}
-            </span>
+    <div className="rounded-2xl border border-border bg-card shadow-lg p-6 md:p-8">
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-muted-foreground text-xl md:text-2xl font-mono">
+            #{problem.problemNumber}
+          </span>
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground tracking-tight">
+            {problem.problemName}
+          </h1>
+          <span
+            className={`inline-flex items-center rounded-full border px-3 py-0.5 text-xs font-semibold tracking-wide ${getDifficultyBadgeClass(problem.problemLevel)}`}
+          >
+            {problem.problemLevel}
+          </span>
+        </div>
+        {problemStatus.length !== 0 && (
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold shrink-0 self-start ${getProblemStatusBadgeClass(problemStatus)}`}
+          >
+            {problemStatus === "Solved" ? (
+              <CheckCircle2 className="size-4" />
+            ) : (
+              <Clock className="size-4" />
+            )}
+            <span>{problemStatus}</span>
           </div>
-          {problemStatus.length !== 0 && (
-            <div
-              className={`flex items-center gap-2 flex-wrap ${getProblemStatusColor(problemStatus)}`}
+        )}
+      </div>
+
+      <div className="my-6 h-px bg-border" />
+
+      <div className="problem-preview text-foreground/90">
+        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+          {problem.problemDesc}
+        </ReactMarkdown>
+      </div>
+
+      <div className="mt-8 pt-6 border-t border-border flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-wrap gap-2 items-center">
+          {tags.map((tag) => (
+            <Badge
+              key={tag}
+              variant="secondary"
+              className="uppercase text-xs font-medium tracking-wide"
             >
-              <span>
-                {problemStatus === "Solved" ? <CheckCircle2 /> : <Clock />}
-              </span>
-              <span>{problemStatus}</span>
-            </div>
-          )}
+              {tag}
+            </Badge>
+          ))}
         </div>
-      </div>
-
-      <div className="my-6 h-px bg-white/10"></div>
-
-      <div className="text-gray-300 leading-relaxed text-base space-y-4">
-        <ReactMarkdown>{problem.problemDesc}</ReactMarkdown>
-      </div>
-
-      <div className="flex justify-between items-center">
-        <div className="my-4 flex gap-2 items-center">
-          {problem.problemTags.split(",").map((item, idx) => {
-            return (
-              <span
-                key={idx}
-                className="inline-flex items-center rounded-full border px-3 py-1 text-sm font-semibold transition-colors bg-blue-500/10 text-blue-300 border-blue-500/20 hover:bg-blue-500/20 uppercase"
-              >
-                {item}
-              </span>
-            );
-          })}
-        </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           <SignedIn>
+            {isSessionActive === "loading" && (
+              <Button variant="outline" disabled className="gap-2">
+                <Spinner className="size-4" />
+                <span>Checking session...</span>
+              </Button>
+            )}
             {isSessionActive === "not-active" && (
               <Button
-                variant={"secondary"}
                 onClick={requestSession}
-                className="cursor-pointer flex items-center gap-2"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center gap-2"
               >
-                <span className="flex items-center">Start Session</span>
-                <MdOpenInNew className="self-center" />
+                <span>Start Session</span>
+                <MdOpenInNew className="size-4" />
               </Button>
             )}
             {isSessionActive === "active" && (
               <>
                 <Button
                   onClick={submitSubmission}
-                  className="cursor-pointer flex items-center gap-2"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center gap-2"
                 >
                   <span>Submit</span>
-                  <AiOutlineCloudUpload />
+                  <AiOutlineCloudUpload className="size-4" />
                 </Button>
                 <Button
                   onClick={deleteSession}
-                  className="bg-red-800 hover:bg-red-900 text-white cursor-pointer"
+                  className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
                 >
-                  <span className="flex items-center">Stop Session</span>
+                  <span>Stop Session</span>
                 </Button>
                 {sessionId &&
                   getReactComponentAccordingToPodStatus(podStatus, sessionId)}
@@ -254,7 +307,7 @@ const ProblemDetails = ({
           </SignedIn>
           <SignedOut>
             <SignInButton>
-              <Button className="cursor-pointer flex items-center gap-2">
+              <Button className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center gap-2">
                 Login to Solve
               </Button>
             </SignInButton>

@@ -41,7 +41,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${ibmPlexMono.variable} ${ibmPlexSans.variable} ${ibmPlexSerif.variable} ${fjallaOne.variable} antialiased`}>
+      <body className={`${ibmPlexMono.variable} ${ibmPlexSans.variable} ${ibmPlexSerif.variable} ${fjallaOne.variable} antialiased min-h-screen flex flex-col`}>
         <Providers>
           {children}
         </Providers>

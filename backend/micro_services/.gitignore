@@ -3,3 +3,4 @@ database/migrations
 .env
 .vscode
 dist
+logs
