@@ -3,11 +3,12 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { AlertCircle, ChevronRight, Code2, Search } from "lucide-react";
+import { ChevronRight, Code2, Search } from "lucide-react";
 import useAxios from "@/hooks/useAxios";
 import { type Problem } from "@/lib/types";
 import { getApiErrorMessage } from "@/lib/utils";
 import Loader from "@/components/Loader";
+import ErrorState from "@/components/ErrorState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -123,26 +124,13 @@ function ProblemSetContent() {
       );
     return (
       <div className="w-full page-gutter-x py-10">
-        <Card className="max-w-lg mx-auto border-border bg-card p-8 text-center flex flex-col items-center gap-4">
-          <div className="size-11 rounded-full bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-400">
-            <AlertCircle className="size-5" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-lg font-semibold text-foreground">
-              Failed to load problems
-            </p>
-            <p className="text-sm text-muted-foreground">{errorMessage}</p>
-          </div>
-          <Button
-            variant="secondary"
-            className="cursor-pointer"
-            onClick={() => {
-              refetch().catch(() => {});
-            }}
-          >
-            Retry
-          </Button>
-        </Card>
+        <ErrorState
+          title="Failed to load problems"
+          message={errorMessage}
+          onRetry={() => {
+            refetch().catch(() => {});
+          }}
+        />
       </div>
     );
   }

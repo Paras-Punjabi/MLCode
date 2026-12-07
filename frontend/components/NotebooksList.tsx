@@ -28,6 +28,7 @@ import {
   isRequestCanceled,
 } from "@/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
+import ErrorState from "@/components/ErrorState";
 import { useAuth } from "@/contexts/auth.context";
 
 function slugToTitle(slug: string) {
@@ -169,19 +170,12 @@ const NotebooksList = ({
         )}
 
         {!loading && fetchError && (
-          <Card className="border-rose-500/40">
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-8">
-              <p className="text-sm text-rose-400">{fetchError}</p>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="cursor-pointer"
-                onClick={fetchAndUpdateCurrentSessions}
-              >
-                Retry
-              </Button>
-            </CardContent>
-          </Card>
+          <ErrorState
+            compact
+            title="Failed to load active notebooks"
+            message={fetchError}
+            onRetry={fetchAndUpdateCurrentSessions}
+          />
         )}
 
         {!loading && !fetchError && sessions.length === 0 && (

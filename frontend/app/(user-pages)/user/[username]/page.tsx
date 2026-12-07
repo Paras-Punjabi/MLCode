@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  AlertCircle,
   Award,
   Calendar,
   Code2,
@@ -11,6 +10,7 @@ import {
 import axiosInstance from "@/configs/axios.config";
 import { getApiErrorMessage, getMembershipTierInfo } from "@/lib/utils";
 import DifficultyProgressChart from "@/components/DifficultyProgressChart";
+import ErrorState from "@/components/ErrorState";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -151,22 +151,12 @@ const UserPublicProfile = async (props: PageProps<"/user/[username]">) => {
   if (errorMessage) {
     return (
       <div className="max-w-7xl w-full mx-auto page-gutter-x py-12">
-        <Card className="max-w-lg mx-auto border-border bg-card">
-          <CardContent className="p-8 text-center flex flex-col items-center gap-4">
-            <div className="size-11 rounded-full bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-400">
-              <AlertCircle className="size-5" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-lg font-semibold text-foreground">
-                Failed to load user profile
-              </p>
-              <p className="text-sm text-muted-foreground">{errorMessage}</p>
-            </div>
-            <Button asChild variant="secondary" className="cursor-pointer">
-              <Link href="/problemset">Browse Problems</Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <ErrorState
+          title="Failed to load user profile"
+          message={errorMessage}
+          actionHref="/problemset"
+          actionLabel="Browse Problems"
+        />
       </div>
     );
   }

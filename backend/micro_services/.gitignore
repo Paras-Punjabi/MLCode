@@ -1,6 +1,0 @@
-node_modules
-database/migrations
-.env
-.vscode
-dist
-logs

@@ -84,23 +84,25 @@ MLCode is a microservices-based coding platform built for solving machine learni
 ```
 MLCode/
 ├── backend/
-│   ├── k8s/                                # Kubernetes manifests (namespace, RBAC, infra services)
-│   ├── micro_services/
-│   │   ├── api-gateway-service/            # Clerk auth, HTTP/WS notebook proxy, admin & user APIs
-│   │   ├── container-service/              # K8s notebook pod provisioning, metrics & SSE status
+│   ├── apps/
+│   │   ├── api-gateway/                    # Clerk auth, HTTP/WS notebook proxy, admin & user APIs
 │   │   ├── problem-service/                # Problem catalog CRUD & Redis LFU caching
 │   │   ├── submission-service/             # Kafka producer/consumer & MinIO grading pipeline
-│   │   ├── configs/                        # Clerk, dotenv, Winston logger & MinIO clients
+│   │   ├── container-service/              # K8s notebook pod provisioning, metrics & SSE status
+│   │   └── notebook-worker/                # Python JupyterLab + watchdog MinIO sync image
+│   ├── packages/
+│   │   ├── cache/                          # RedisCache, LFURedisCache & cache interfaces
+│   │   ├── common/                         # ApiError, request-context & shared interfaces
+│   │   ├── config/                         # Environment configuration (env.config.ts)
 │   │   ├── database/                       # Drizzle schema, DB connector & SQL seed helpers
-│   │   ├── utils/                          # Shared ApiError, request-context & HTTP logger
-│   │   ├── app.ts                          # Multi-service entrypoint & shutdown coordinator
-│   │   └── package.json
-│   └── notebook_worker/                    # Python JupyterLab + watchdog MinIO sync image
-│       ├── app.py
-│       ├── object_store.py
-│       ├── watch_files.py
-│       ├── Dockerfile
-│       └── requirements.txt
+│   │   ├── kafka/                          # KafkaService, producers/consumers & queue interfaces
+│   │   ├── logger/                         # Winston logger service & HTTP logger middleware
+│   │   └── storage/                        # MinIO client, MinioService & ObjectStore interface
+│   ├── infra/
+│   │   └── k8s/                            # Kubernetes manifests (namespace, RBAC, infra services)
+│   ├── server.ts                           # Multi-service entrypoint & shutdown coordinator
+│   ├── package.json                        # Single shared backend package.json
+│   └── tsconfig.json
 ├── frontend/
 │   ├── app/                                # Next.js routes ((problem-pages), (user-pages), features)
 │   ├── components/                         # UI, admin console tabs, profile, problem & chart views
@@ -117,22 +119,22 @@ MLCode/
 ## Getting Started
 
 ### 1. Infrastructure (Kubernetes)
-Apply the Kubernetes manifests in `backend/k8s/`:
+Apply the Kubernetes manifests in `backend/infra/k8s/`:
 ```bash
-kubectl apply -f backend/k8s/namespace.yml
-kubectl apply -f backend/k8s/
+kubectl apply -f backend/infra/k8s/namespace.yml
+kubectl apply -f backend/infra/k8s/
 ```
 
-### 2. Backend Microservices (`backend/micro_services`)
-1. Configure `backend/micro_services/.env` using `backend/micro_services/.env.example` as reference (PostgreSQL, Redis, MinIO, Kafka, Clerk keys/roles, service URLs, `CURRENT_SERVICE`, and optional `MEMBER_MAX_NOTEBOOK_SESSIONS` / `PRO_MEMBER_MAX_NOTEBOOK_SESSIONS`).
+### 2. Backend Microservices (`backend`)
+1. Configure `backend/.env` using `backend/.env.example` as reference (PostgreSQL, Redis, MinIO, Kafka, Clerk keys/roles, service URLs, `CURRENT_SERVICE`, and optional `MEMBER_MAX_NOTEBOOK_SESSIONS` / `PRO_MEMBER_MAX_NOTEBOOK_SESSIONS`).
 2. Install dependencies, push the database schema, and start services:
 ```bash
-cd backend/micro_services
+cd backend
 npm install
 npm run db:push
 npm run dev
 ```
-> Available scripts: `dev`, `build`, `start`, `submission-consumer`, `db:generate`, `db:migrate`, `db:push`.
+> Available scripts: `dev`, `dev:gateway`, `dev:problem`, `dev:submission`, `dev:container`, `build`, `typecheck`, `start`, `submission-consumer`, `db:generate`, `db:migrate`, `db:push`.
 
 ### 3. Frontend (`frontend`)
 1. Configure `frontend/.env` with your Clerk keys and `NEXT_PUBLIC_BACKEND_URL`.
@@ -144,9 +146,9 @@ npm run dev
 ```
 > Verify types and linting with `npx tsc --noEmit` and `npm run lint`.
 
-### 4. Notebook Worker Image (`backend/notebook_worker`)
+### 4. Notebook Worker Image (`backend/apps/notebook-worker`)
 Docker image: [`paraspunjabi2002/mlcode_notebook`](https://hub.docker.com/r/paraspunjabi2002/mlcode_notebook)
 ```bash
-cd backend/notebook_worker
+cd backend/apps/notebook-worker
 docker buildx build -t paraspunjabi2002/mlcode_notebook:1.2.0 .
 ```

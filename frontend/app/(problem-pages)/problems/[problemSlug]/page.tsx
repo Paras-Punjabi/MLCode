@@ -15,6 +15,7 @@ import { SignedIn } from "@clerk/nextjs";
 import useAxios from "@/hooks/useAxios";
 import { useContext, useEffect, useState } from "react";
 import Loader from "@/components/Loader";
+import ErrorState from "@/components/ErrorState";
 import SubmissionDetails from "@/components/SubmissionDetails";
 import { AuthContext } from "@/contexts/auth.context";
 import axiosInstance from "@/configs/axios.config";
@@ -161,31 +162,18 @@ const Problem = () => {
   if (error || !problem) {
     return (
       <div className="w-full page-gutter-x py-10">
-        <div className="max-w-lg mx-auto rounded-xl border border-border bg-card p-8 flex flex-col items-center justify-center gap-4 text-center">
-          <p className="text-lg font-semibold text-rose-400">
-            Failed to load problem
-          </p>
-          <p className="text-sm text-muted-foreground max-w-md">
-            {error ?? "Unable to reach the server. Please try again."}
-          </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Button
-              variant="secondary"
-              className="cursor-pointer"
-              onClick={() => {
-                setLoading(true);
-                setError(null);
-                setIsNotFound(false);
-                setRetryCount((c) => c + 1);
-              }}
-            >
-              Retry
-            </Button>
-            <Button asChild variant="outline" className="cursor-pointer">
-              <Link href="/problemset">Back to Problems</Link>
-            </Button>
-          </div>
-        </div>
+        <ErrorState
+          title="Failed to load problem"
+          message={error ?? "Unable to reach the server. Please try again."}
+          onRetry={() => {
+            setLoading(true);
+            setError(null);
+            setIsNotFound(false);
+            setRetryCount((c) => c + 1);
+          }}
+          actionHref="/problemset"
+          actionLabel="Back to Problems"
+        />
       </div>
     );
   }

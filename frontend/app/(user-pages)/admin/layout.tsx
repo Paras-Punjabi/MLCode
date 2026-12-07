@@ -3,15 +3,21 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { BarChart3, ListChecks, ShieldCheck, Users } from "lucide-react";
+import { Cpu, ListChecks, Server, ShieldCheck, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const adminNavLinks = [
   {
-    label: "Analytics",
+    label: "Notebook Pod Analytics",
     tab: "analytics",
     href: "/admin?tab=analytics",
-    icon: BarChart3,
+    icon: Cpu,
+  },
+  {
+    label: "Cluster Analytics",
+    tab: "cluster",
+    href: "/admin?tab=cluster",
+    icon: Server,
   },
   {
     label: "Problems",
@@ -31,7 +37,9 @@ function AdminNavTabs() {
   const searchParams = useSearchParams();
   const rawTab = searchParams.get("tab");
   const activeTab =
-    rawTab === "problemset" || rawTab === "users" ? rawTab : "analytics";
+    rawTab === "cluster" || rawTab === "problemset" || rawTab === "users"
+      ? rawTab
+      : "analytics";
 
   return (
     <nav className="flex flex-wrap items-center gap-1 rounded-lg border border-border bg-card p-1 w-full sm:w-auto">

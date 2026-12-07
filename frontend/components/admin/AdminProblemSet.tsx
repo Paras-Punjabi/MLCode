@@ -6,6 +6,7 @@ import useAxios from "@/hooks/useAxios";
 import { type Problem } from "@/lib/types";
 import { useSearchParams, useRouter } from "next/navigation";
 import Loader from "@/components/Loader";
+import ErrorState from "@/components/ErrorState";
 import CreateProblem from "@/components/CreateProblemForm";
 import {
   Dialog,
@@ -281,26 +282,20 @@ export default function AdminProblemSet() {
 
   if (error || (data && data.success === false && !data.data)) {
     return (
-      <div className="p-8 flex flex-col items-center justify-center gap-4 text-center">
-        <p className="text-lg font-medium text-rose-400">
-          Failed to load problems
-        </p>
-        <p className="text-sm text-muted-foreground max-w-md">
-          {data?.message ||
+      <div className="py-6">
+        <ErrorState
+          title="Failed to load problems"
+          message={
+            data?.message ||
             getApiErrorMessage(
               error,
               "Unable to reach the server. Please try again.",
-            )}
-        </p>
-        <Button
-          variant="secondary"
-          className="cursor-pointer"
-          onClick={() => {
+            )
+          }
+          onRetry={() => {
             refetch().catch(() => {});
           }}
-        >
-          Retry
-        </Button>
+        />
       </div>
     );
   }

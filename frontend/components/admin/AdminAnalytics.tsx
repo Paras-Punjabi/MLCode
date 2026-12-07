@@ -5,6 +5,7 @@ import Link from "next/link";
 import useAxios from "@/hooks/useAxios";
 import axiosInstance from "@/configs/axios.config";
 import Loader from "@/components/Loader";
+import ErrorState from "@/components/ErrorState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -52,10 +53,7 @@ import { getApiErrorMessage, getFullAPIURL } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   Activity,
-  AlertCircle,
-  BookOpen,
   CheckCircle2,
-  Clock,
   Cpu,
   ExternalLink,
   HardDrive,
@@ -65,12 +63,8 @@ import {
   Search,
   Server,
   Terminal,
-  TrendingUp,
-  Users,
 } from "lucide-react";
 import {
-  Area,
-  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -82,11 +76,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-
-interface ProblemLevelCount {
-  count: number;
-  problemLevel: string;
-}
 
 interface NotebookPodAnalytics {
   podName?: string;
@@ -131,18 +120,6 @@ interface PodDetailsPayload extends NotebookPodAnalytics {
   logs: string;
 }
 
-interface ClusterNodeMetric {
-  name: string;
-  cpuMillicores: number | null;
-  cpuCapacityMillicores: number | null;
-  cpuPercent: number | null;
-  memoryMiB: number | null;
-  memoryCapacityMiB: number | null;
-  memoryPercent: number | null;
-  podCount: number;
-  status: string;
-}
-
 interface NotebookSummary {
   totalPods: number;
   runningPods: number;
@@ -159,68 +136,15 @@ interface NotebookSummary {
   byNode: { nodeName: string; count: number }[];
 }
 
-interface SubmissionAnalytics {
-  totalSubmissions: number;
-  acceptedCount: number;
-  acceptanceRate: number;
-  byStatus: { status: string; count: number }[];
-  dailyTrend: {
-    date: string;
-    label: string;
-    total: number;
-    accepted: number;
-    failed: number;
-  }[];
-  topProblems: {
-    problemSlug: string;
-    total: number;
-    accepted: number;
-    acceptanceRate: number;
-  }[];
-  recentSubmissions: {
-    submissionId: string;
-    userId: string;
-    problemSlug: string;
-    status: string;
-    verdict: string | null;
-    createdAt: string;
-  }[];
-}
-
 interface AnalyticsPayload {
   success: boolean;
   message?: string;
   data: {
-    usersCount?: number;
-    problemsCount?: ProblemLevelCount[];
     notebooksData?: NotebookPodAnalytics[];
     notebookSummary?: NotebookSummary;
-    clusterNodes?: ClusterNodeMetric[];
-    submissions?: SubmissionAnalytics;
     generatedAt?: string;
   } | null;
 }
-
-const difficultyMeta: Record<
-  string,
-  { label: string; badgeClass: string; barClass: string }
-> = {
-  EASY: {
-    label: "Easy",
-    badgeClass: "text-emerald-400 bg-emerald-500/10 border-emerald-500/25",
-    barClass: "bg-emerald-500",
-  },
-  MEDIUM: {
-    label: "Medium",
-    badgeClass: "text-amber-400 bg-amber-500/10 border-amber-500/25",
-    barClass: "bg-amber-500",
-  },
-  HARD: {
-    label: "Hard",
-    badgeClass: "text-rose-400 bg-rose-500/10 border-rose-500/25",
-    barClass: "bg-rose-500",
-  },
-};
 
 const STATUS_COLORS: Record<string, string> = {
   Running: "#10b981",
@@ -230,13 +154,6 @@ const STATUS_COLORS: Record<string, string> = {
   ErrImagePull: "#fb7185",
   Failed: "#ef4444",
   Unknown: "#64748b",
-};
-
-const SUBMISSION_COLORS: Record<string, string> = {
-  ACCEPTED: "text-emerald-400 bg-emerald-500/10 border-emerald-500/25",
-  ATTEMPTED: "text-amber-400 bg-amber-500/10 border-amber-500/25",
-  PENDING: "text-cyan-400 bg-cyan-500/10 border-cyan-500/25",
-  FAILED: "text-rose-400 bg-rose-500/10 border-rose-500/25",
 };
 
 function getPodStatusBadgeClass(status?: string, stateReason?: string | null) {
@@ -376,7 +293,7 @@ export default function AdminAnalytics() {
         success: boolean;
         message?: string;
       }>(`/admin/analytics/pod/${terminateTarget.sessionId}`);
-      if (response.data?.success) {
+      if (response.status < 400 && response.data?.success) {
         toast.success(
           response.data.message || "Notebook pod terminated successfully",
         );
@@ -385,7 +302,7 @@ export default function AdminAnalytics() {
           setPodDetails(null);
         }
         setTerminateTarget(null);
-        refetch().catch(() => {});
+        await refetch().catch(() => {});
       } else {
         toast.error(response.data?.message || "Failed to terminate pod");
       }
@@ -411,42 +328,21 @@ export default function AdminAnalytics() {
       );
 
     return (
-      <Card className="border-rose-500/30">
-        <CardContent className="flex flex-col items-center justify-center gap-4 py-12 text-center">
-          <div className="flex size-12 items-center justify-center rounded-full bg-rose-500/10 text-rose-400">
-            <AlertCircle className="size-6" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-lg font-semibold">Failed to load analytics</p>
-            <p className="max-w-md text-sm text-muted-foreground">
-              {errorMessage}
-            </p>
-          </div>
-          <Button
-            variant="secondary"
-            className="cursor-pointer"
-            onClick={() => {
-              refetch().catch(() => {});
-            }}
-          >
-            <RefreshCw className="mr-2 size-4" />
-            Retry
-          </Button>
-        </CardContent>
-      </Card>
+      <div className="py-6">
+        <ErrorState
+          title="Failed to load analytics"
+          message={errorMessage}
+          onRetry={() => {
+            refetch().catch(() => {});
+          }}
+        />
+      </div>
     );
   }
 
   const analytics = data.data;
-  const usersCount = analytics.usersCount ?? 0;
-  const problemsCount = Array.isArray(analytics.problemsCount)
-    ? analytics.problemsCount
-    : [];
   const notebooksData = Array.isArray(analytics.notebooksData)
     ? analytics.notebooksData
-    : [];
-  const clusterNodes = Array.isArray(analytics.clusterNodes)
-    ? analytics.clusterNodes
     : [];
   const summary: NotebookSummary = analytics.notebookSummary ?? {
     totalPods: notebooksData.length,
@@ -468,27 +364,6 @@ export default function AdminAnalytics() {
     byProblem: [],
     byNode: [],
   };
-  const submissions: SubmissionAnalytics = analytics.submissions ?? {
-    totalSubmissions: 0,
-    acceptedCount: 0,
-    acceptanceRate: 0,
-    byStatus: [],
-    dailyTrend: [],
-    topProblems: [],
-    recentSubmissions: [],
-  };
-
-  const totalProblems = problemsCount.reduce(
-    (sum, item) => sum + (Number(item.count) || 0),
-    0,
-  );
-  const orderedLevels = ["EASY", "MEDIUM", "HARD"].map((level) => {
-    const match = problemsCount.find((p) => p.problemLevel === level);
-    return {
-      problemLevel: level,
-      count: Number(match?.count) || 0,
-    };
-  });
 
   const podResourceChartData = notebooksData.map((pod) => ({
     name: pod.sessionId ? pod.sessionId.slice(0, 8) : "pod",
@@ -552,7 +427,7 @@ export default function AdminAnalytics() {
         <div>
           <div className="flex items-center gap-2.5">
             <h2 className="text-xl font-semibold tracking-tight">
-              Platform &amp; Notebook Analytics
+              Notebook Pod Analytics
             </h2>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
               <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -560,8 +435,8 @@ export default function AdminAnalytics() {
             </span>
           </div>
           <p className="text-sm text-muted-foreground">
-            Kubernetes pod telemetry, cluster utilization, and submission
-            metrics
+            Live Kubernetes telemetry, CPU/memory consumption, health, and active
+            sessions for notebook pods
             {analytics.generatedAt
               ? ` • Updated ${formatDateTime(analytics.generatedAt)}`
               : ""}
@@ -600,14 +475,14 @@ export default function AdminAnalytics() {
         </div>
       </div>
 
-      {/* Top KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+      {/* Top Notebook Pod KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Active Notebooks
+              Active Notebook Pods
             </CardTitle>
-            <Cpu className="size-4 text-primary" />
+            <Activity className="size-4 text-emerald-400" />
           </CardHeader>
           <CardContent>
             <div className="text-3xl font-bold tabular-nums">
@@ -622,16 +497,31 @@ export default function AdminAnalytics() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Notebook Compute
+              Total Pod CPU
             </CardTitle>
-            <HardDrive className="size-4 text-primary" />
+            <Cpu className="size-4 text-sky-400" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold tabular-nums">
+            <div className="text-3xl font-bold tabular-nums">
               {formatCpu(summary.totalCpuMillicores)}
-              <span className="ml-2 text-base font-medium text-muted-foreground">
-                / {formatMemory(summary.totalMemoryMiB)}
-              </span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Across {summary.totalPods} active pod
+              {summary.totalPods === 1 ? "" : "s"}
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Total Pod Memory
+            </CardTitle>
+            <HardDrive className="size-4 text-purple-400" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-bold tabular-nums">
+              {formatMemory(summary.totalMemoryMiB)}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Avg session age: {formatUptime(summary.avgUptimeSeconds)}
@@ -642,40 +532,7 @@ export default function AdminAnalytics() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
-              Submissions
-            </CardTitle>
-            <TrendingUp className="size-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tabular-nums">
-              {submissions.totalSubmissions}
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {submissions.acceptanceRate}% accepted (
-              {submissions.acceptedCount})
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Users &amp; Problems
-            </CardTitle>
-            <Users className="size-4 text-primary" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold tabular-nums">{usersCount}</div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {totalProblems} published problems
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Pod Health
+              Pod Health &amp; Restarts
             </CardTitle>
             <RotateCcw className="size-4 text-primary" />
           </CardHeader>
@@ -702,81 +559,8 @@ export default function AdminAnalytics() {
         </Card>
       </div>
 
-      {/* Primary Charts Row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Submissions 14-day Trend */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Submissions Trend (Last 14 Days)
-            </CardTitle>
-            <CardDescription>
-              Daily submission volume vs accepted solutions.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={submissions.dailyTrend}
-                margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="totalGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#38bdf8" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="acceptedGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="rgba(148,163,184,0.15)"
-                />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fill: "#94a3b8", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fill: "#94a3b8", fontSize: 11 }}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "hsl(193 25% 11%)",
-                    border: "1px solid hsl(193 22% 18%)",
-                    borderRadius: "8px",
-                    fontSize: "12px",
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="total"
-                  name="Total"
-                  stroke="#38bdf8"
-                  fillOpacity={1}
-                  fill="url(#totalGrad)"
-                  strokeWidth={2}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="accepted"
-                  name="Accepted"
-                  stroke="#10b981"
-                  fillOpacity={1}
-                  fill="url(#acceptedGrad)"
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
+      {/* Primary Charts Row (Notebook Pods Only) */}
+      <div className="grid grid-cols-1 gap-4">
         {/* Notebook Resource Usage Bar Chart */}
         <Card>
           <CardHeader>
@@ -842,7 +626,7 @@ export default function AdminAnalytics() {
       </div>
 
       {/* Secondary Analytics Row */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Notebook Status & Age Distribution */}
         <Card>
           <CardHeader>
@@ -937,156 +721,89 @@ export default function AdminAnalytics() {
           </CardContent>
         </Card>
 
-        {/* Cluster Nodes Utilization */}
+        {/* Active Pod Distribution (Problem & Node) */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Server className="size-4 text-primary" />
-              Cluster Nodes Utilization
+              Pod Distribution (By Problem &amp; Node)
             </CardTitle>
             <CardDescription>
-              Live node CPU, memory, and scheduled notebook pods.
+              Where running notebook pods are scheduled across problems and
+              nodes.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {clusterNodes.length === 0 ? (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                Node metrics unavailable.
+          <CardContent className="space-y-5">
+            <div className="space-y-2.5">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                By Problem
               </p>
-            ) : (
-              clusterNodes.map((node) => (
-                <div
-                  key={node.name}
-                  className="rounded-lg border border-border bg-background/40 p-3 space-y-2.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-sm font-semibold">
-                        {node.name}
-                      </span>
-                      <Badge
-                        variant="outline"
-                        className={
-                          node.status === "Ready"
-                            ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/25"
-                            : "text-rose-400 bg-rose-500/10 border-rose-500/25"
-                        }
-                      >
-                        {node.status}
-                      </Badge>
-                    </div>
-                    <span className="text-xs text-muted-foreground tabular-nums">
-                      {node.podCount} notebook{node.podCount === 1 ? "" : "s"}
-                    </span>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>CPU</span>
-                      <span className="tabular-nums">
-                        {formatCpu(node.cpuMillicores)} /{" "}
-                        {formatCpu(node.cpuCapacityMillicores)} (
-                        {node.cpuPercent ?? 0}%)
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-sky-400"
-                        style={{
-                          width: `${Math.min(100, node.cpuPercent ?? 0)}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>Memory</span>
-                      <span className="tabular-nums">
-                        {formatMemory(node.memoryMiB)} /{" "}
-                        {formatMemory(node.memoryCapacityMiB)} (
-                        {node.memoryPercent ?? 0}%)
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-purple-400"
-                        style={{
-                          width: `${Math.min(100, node.memoryPercent ?? 0)}%`,
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Submission Breakdown & Problem Difficulty */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <BookOpen className="size-4 text-primary" />
-              Submissions &amp; Problem Mix
-            </CardTitle>
-            <CardDescription>
-              Verdict distribution and problem difficulty breakdown.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              {submissions.byStatus.map((s) => {
-                const pct =
-                  submissions.totalSubmissions > 0
-                    ? Math.round((s.count / submissions.totalSubmissions) * 100)
-                    : 0;
-                return (
-                  <div key={s.status} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <Badge
-                        variant="outline"
-                        className={SUBMISSION_COLORS[s.status] || ""}
-                      >
-                        {s.status}
-                      </Badge>
-                      <span className="font-mono tabular-nums text-muted-foreground">
-                        {s.count} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-primary"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="border-t border-border pt-3">
-              <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Problems by Difficulty
-              </p>
-              <div className="grid grid-cols-3 gap-2">
-                {orderedLevels.map(({ problemLevel, count }) => {
-                  const meta = difficultyMeta[problemLevel];
+              {summary.byProblem.length === 0 ? (
+                <p className="py-4 text-center text-xs text-muted-foreground">
+                  No active pods running right now.
+                </p>
+              ) : (
+                summary.byProblem.map((item) => {
+                  const pct =
+                    summary.totalPods > 0
+                      ? Math.round((item.count / summary.totalPods) * 100)
+                      : 0;
                   return (
-                    <div
-                      key={problemLevel}
-                      className="rounded-md border border-border bg-background/40 p-2 text-center"
-                    >
-                      <Badge variant="outline" className={meta.badgeClass}>
-                        {meta.label}
-                      </Badge>
-                      <div className="mt-1 text-lg font-bold tabular-nums">
-                        {count}
+                    <div key={item.problem} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-mono font-medium">
+                          {item.problem}
+                        </span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {item.count} pod{item.count === 1 ? "" : "s"} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${pct}%` }}
+                        />
                       </div>
                     </div>
                   );
-                })}
-              </div>
+                })
+              )}
+            </div>
+
+            <div className="border-t border-border pt-3 space-y-2.5">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                By Node
+              </p>
+              {summary.byNode.length === 0 ? (
+                <p className="py-4 text-center text-xs text-muted-foreground">
+                  No node placement data.
+                </p>
+              ) : (
+                summary.byNode.map((item) => {
+                  const pct =
+                    summary.totalPods > 0
+                      ? Math.round((item.count / summary.totalPods) * 100)
+                      : 0;
+                  return (
+                    <div key={item.nodeName} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-mono font-medium">
+                          {item.nodeName}
+                        </span>
+                        <span className="tabular-nums text-muted-foreground">
+                          {item.count} pod{item.count === 1 ? "" : "s"} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                        <div
+                          className="h-full rounded-full bg-emerald-400"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </CardContent>
         </Card>
@@ -1283,118 +1000,6 @@ export default function AdminAnalytics() {
         </CardContent>
       </Card>
 
-      {/* Top Problems & Recent Submissions */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Top Problems by Activity</CardTitle>
-            <CardDescription>
-              Most submitted problems and their acceptance rates.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {submissions.topProblems.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No submissions recorded yet.
-              </p>
-            ) : (
-              <div className="overflow-hidden rounded-lg border border-border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="px-4">Problem</TableHead>
-                      <TableHead className="px-4 text-right">
-                        Submissions
-                      </TableHead>
-                      <TableHead className="px-4 text-right">Accepted</TableHead>
-                      <TableHead className="px-4 text-right">
-                        Pass Rate
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {submissions.topProblems.map((p) => (
-                      <TableRow key={p.problemSlug}>
-                        <TableCell className="px-4 font-mono text-xs">
-                          <Link
-                            href={`/problems/${p.problemSlug}?tab=question`}
-                            className="text-primary hover:underline"
-                          >
-                            {p.problemSlug}
-                          </Link>
-                        </TableCell>
-                        <TableCell className="px-4 text-right tabular-nums">
-                          {p.total}
-                        </TableCell>
-                        <TableCell className="px-4 text-right tabular-nums">
-                          {p.accepted}
-                        </TableCell>
-                        <TableCell className="px-4 text-right tabular-nums">
-                          {p.acceptanceRate}%
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Clock className="size-4 text-primary" />
-              Recent Submissions
-            </CardTitle>
-            <CardDescription>Latest evaluation results across users.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {submissions.recentSubmissions.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">
-                No submissions recorded yet.
-              </p>
-            ) : (
-              <div className="overflow-hidden rounded-lg border border-border">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="px-4">Problem</TableHead>
-                      <TableHead className="px-4">Status</TableHead>
-                      <TableHead className="px-4">Verdict</TableHead>
-                      <TableHead className="px-4 text-right">Time</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {submissions.recentSubmissions.map((sub) => (
-                      <TableRow key={sub.submissionId}>
-                        <TableCell className="px-4 font-mono text-xs">
-                          {sub.problemSlug}
-                        </TableCell>
-                        <TableCell className="px-4">
-                          <Badge
-                            variant="outline"
-                            className={SUBMISSION_COLORS[sub.status] || ""}
-                          >
-                            {sub.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="px-4 max-w-44 truncate text-xs text-muted-foreground">
-                          {sub.verdict || "—"}
-                        </TableCell>
-                        <TableCell className="px-4 text-right text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(sub.createdAt)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
       {/* Pod Metrics Inspector Dialog */}
       <Dialog
         open={!!selectedPod}
@@ -1552,9 +1157,16 @@ export default function AdminAnalytics() {
               )}
 
               {podDetailsError && (
-                <p className="rounded-md border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-400">
-                  {podDetailsError}
-                </p>
+                <ErrorState
+                  compact
+                  title="Failed to load pod telemetry"
+                  message={podDetailsError}
+                  onRetry={
+                    selectedPod?.sessionId
+                      ? () => loadPodDetails(selectedPod.sessionId!)
+                      : undefined
+                  }
+                />
               )}
 
               {podDetails && (

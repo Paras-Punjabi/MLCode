@@ -4,11 +4,12 @@ import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Loader from "@/components/Loader";
 import AdminAnalytics from "@/components/admin/AdminAnalytics";
+import AdminCluster from "@/components/admin/AdminCluster";
 import AdminProblemSet from "@/components/admin/AdminProblemSet";
 import AdminUsers from "@/components/admin/AdminUsers";
 
-type AdminTab = "analytics" | "problemset" | "users";
-const VALID_TABS: AdminTab[] = ["analytics", "problemset", "users"];
+type AdminTab = "analytics" | "cluster" | "problemset" | "users";
+const VALID_TABS: AdminTab[] = ["analytics", "cluster", "problemset", "users"];
 
 function AdminTabContent() {
   const searchParams = useSearchParams();
@@ -25,6 +26,9 @@ function AdminTabContent() {
     }
   }, [isValidTab, router, searchParams]);
 
+  if (activeTab === "cluster") {
+    return <AdminCluster />;
+  }
   if (activeTab === "problemset") {
     return <AdminProblemSet />;
   }

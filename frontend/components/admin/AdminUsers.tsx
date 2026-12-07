@@ -5,6 +5,7 @@ import Link from "next/link";
 import useAxios from "@/hooks/useAxios";
 import axiosInstance from "@/configs/axios.config";
 import Loader from "@/components/Loader";
+import ErrorState from "@/components/ErrorState";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,6 @@ import {
 import { toast } from "sonner";
 import {
   Activity,
-  AlertCircle,
   CheckCircle2,
   Cpu,
   Crown,
@@ -225,7 +225,7 @@ export default function AdminUsers() {
     {
       url: "/admin/users",
     },
-    { autoCancel: false },
+    { useCache: false, autoCancel: false },
   );
 
   const loadUserDetails = async (userId: string) => {
@@ -274,7 +274,7 @@ export default function AdminUsers() {
 
       toast.success(`Terminated notebook session ${sessionId}`);
       setConfirmSessionId(null);
-      refetch().catch(() => {});
+      await refetch().catch(() => {});
       if (selectedUserId) {
         await loadUserDetails(selectedUserId);
       }
@@ -295,28 +295,15 @@ export default function AdminUsers() {
       data?.message ||
       getApiErrorMessage(error, "Unable to load users overview.");
     return (
-      <Card className="border-border bg-card max-w-lg mx-auto my-8">
-        <CardContent className="p-8 text-center flex flex-col items-center gap-4">
-          <div className="size-11 rounded-full bg-rose-500/10 border border-rose-500/25 flex items-center justify-center text-rose-400">
-            <AlertCircle className="size-5" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-base font-semibold text-foreground">
-              Failed to load users
-            </p>
-            <p className="text-sm text-muted-foreground">{message}</p>
-          </div>
-          <Button
-            variant="secondary"
-            className="cursor-pointer"
-            onClick={() => {
-              refetch().catch(() => {});
-            }}
-          >
-            Retry
-          </Button>
-        </CardContent>
-      </Card>
+      <div className="py-6">
+        <ErrorState
+          title="Failed to load users"
+          message={message}
+          onRetry={() => {
+            refetch().catch(() => {});
+          }}
+        />
+      </div>
     );
   }
 
@@ -649,21 +636,16 @@ export default function AdminUsers() {
               </p>
             </div>
           ) : detailsError ? (
-            <div className="py-10 text-center space-y-3 rounded-xl border border-border bg-background/40 p-6">
-              <p className="text-sm font-medium text-rose-400">
-                {detailsError}
-              </p>
-              {selectedUserId && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="cursor-pointer"
-                  onClick={() => loadUserDetails(selectedUserId)}
-                >
-                  Retry
-                </Button>
-              )}
-            </div>
+            <ErrorState
+              compact
+              title="Failed to load user details"
+              message={detailsError}
+              onRetry={
+                selectedUserId
+                  ? () => loadUserDetails(selectedUserId)
+                  : undefined
+              }
+            />
           ) : userDetails ? (
             <div className="space-y-6">
               {/* Profile Card */}
