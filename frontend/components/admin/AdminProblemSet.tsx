@@ -264,7 +264,7 @@ export default function AdminProblemSet() {
   const [{ data, loading, error }, refetch] = useAxios(
     {
       url: "/services/problems",
-      params: { page },
+      params: { page, limit: 20 },
     },
     { useCache: false, autoCancel: false },
   );

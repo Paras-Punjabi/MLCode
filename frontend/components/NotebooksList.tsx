@@ -227,11 +227,11 @@ const NotebooksList = ({
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 sm:ml-auto">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:ml-auto">
                 <Button
                   asChild
                   size="sm"
-                  className="cursor-pointer gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
+                  className="cursor-pointer gap-1.5 flex-1 sm:flex-none bg-emerald-700 hover:bg-emerald-800 text-white"
                 >
                   <Link
                     href={getFullAPIURL(`/notebook/${notebook.sessionId}/lab`)}
@@ -246,7 +246,7 @@ const NotebooksList = ({
                   variant="destructive"
                   size="sm"
                   onClick={() => setSelectedProblemSlug(notebook.problemSlug)}
-                  className="cursor-pointer gap-1.5"
+                  className="cursor-pointer gap-1.5 flex-1 sm:flex-none"
                 >
                   <LuPowerOff className="size-3.5" />
                   <span>Terminate</span>

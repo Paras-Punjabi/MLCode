@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -8,6 +9,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import axiosInstance from "@/configs/axios.config";
+import { buildBreadcrumbJsonLd } from "@/lib/geo";
+import { buildPageMetadata, getBackendUrl, getSiteUrl } from "@/lib/seo";
 import { getApiErrorMessage, getMembershipTierInfo } from "@/lib/utils";
 import DifficultyProgressChart from "@/components/DifficultyProgressChart";
 import ErrorState from "@/components/ErrorState";
@@ -96,6 +99,77 @@ function formatMemberSince(value: number | null | undefined) {
     month: "long",
     year: "numeric",
   });
+}
+
+export async function generateMetadata(
+  props: PageProps<"/user/[username]">,
+): Promise<Metadata> {
+  const { username } = await props.params;
+  const decodedUsername = decodeURIComponent(username);
+  const backendUrl = getBackendUrl();
+  const fallbackDesc = `View @${decodedUsername}'s machine learning problem-solving progress and submissions on MLCode.`;
+
+  if (!backendUrl) {
+    return buildPageMetadata({
+      title: `@${decodedUsername}`,
+      description: fallbackDesc,
+      path: `/user/${encodeURIComponent(decodedUsername)}`,
+      type: "profile",
+    });
+  }
+
+  try {
+    const res = await fetch(
+      `${backendUrl}/user/${encodeURIComponent(decodedUsername)}`,
+      {
+        signal: AbortSignal.timeout(3000),
+        next: { revalidate: 300 },
+      },
+    );
+    if (!res.ok) {
+      return buildPageMetadata({
+        title: `@${decodedUsername}`,
+        description: fallbackDesc,
+        path: `/user/${encodeURIComponent(decodedUsername)}`,
+        type: "profile",
+      });
+    }
+    const body = (await res.json()) as {
+      data?: PublicProfilePayload;
+    };
+    const profile = body?.data;
+    if (!profile) {
+      return buildPageMetadata({
+        title: `@${decodedUsername}`,
+        description: fallbackDesc,
+        path: `/user/${encodeURIComponent(decodedUsername)}`,
+        type: "profile",
+      });
+    }
+
+    const displayName =
+      [profile.firstName, profile.lastName].filter(Boolean).join(" ").trim() ||
+      profile.username;
+    const solved = profile.stats?.solvedProblemsCount ?? 0;
+    const total = profile.stats?.totalProblemsCount ?? 0;
+    const acceptance = profile.stats?.acceptanceRate ?? 0;
+
+    return buildPageMetadata({
+      title: `${displayName} (@${profile.username})`,
+      description: `${displayName} has solved ${solved}/${total} ML problems (${acceptance}% acceptance rate) on MLCode.`,
+      path: `/user/${encodeURIComponent(profile.username)}`,
+      type: "profile",
+      keywords: [displayName, profile.username],
+      image: profile.hasImage && profile.imageUrl ? profile.imageUrl : undefined,
+    });
+  } catch {
+    return buildPageMetadata({
+      title: `@${decodedUsername}`,
+      description: fallbackDesc,
+      path: `/user/${encodeURIComponent(decodedUsername)}`,
+      type: "profile",
+    });
+  }
 }
 
 function getDifficultyBadgeClass(level: string) {
@@ -190,8 +264,44 @@ const UserPublicProfile = async (props: PageProps<"/user/[username]">) => {
       ? Math.round((stats.solvedProblemsCount / stats.totalProblemsCount) * 100)
       : 0;
 
+  const siteUrl = getSiteUrl();
+  const profilePath = `/user/${encodeURIComponent(profile.username)}`;
+  const profileJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "ProfilePage",
+        url: `${siteUrl}${profilePath}`,
+        mainEntity: {
+          "@type": "Person",
+          name: displayName,
+          alternateName: `@${profile.username}`,
+          url: `${siteUrl}${profilePath}`,
+          ...(profile.hasImage && profile.imageUrl
+            ? { image: profile.imageUrl }
+            : {}),
+          interactionStatistic: [
+            {
+              "@type": "InteractionCounter",
+              interactionType: "https://schema.org/AchieveAction",
+              userInteractionCount: stats.solvedProblemsCount,
+            },
+          ],
+        },
+      },
+      buildBreadcrumbJsonLd([
+        { name: "Home", path: "/" },
+        { name: `@${profile.username}`, path: profilePath },
+      ]),
+    ],
+  };
+
   return (
     <div className="max-w-7xl w-full mx-auto page-gutter-x py-6 md:py-10">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(profileJsonLd) }}
+      />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Identity Sidebar */}
         <Card className="lg:col-span-4 border-border bg-card overflow-hidden p-0 gap-0">

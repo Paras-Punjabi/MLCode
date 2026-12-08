@@ -1,59 +1,45 @@
 import { Request, Response } from 'express';
-import ProblemService from '../../problem-service/services/problem.service';
+import ProblemServiceClient from '../clients/problem.client';
 import UserService from '../services/user.service';
-import ContainerService from '../../container-service/services/container.service';
-import SubmissionService from '../../submission-service/services/submission.service';
+import ContainerServiceClient from '../clients/container.client';
+import SubmissionServiceClient from '../clients/submission.client';
+import { InternalServiceError } from '../clients/internal-http.client';
 import { createLogger, serializeError } from '../../../packages/logger';
-import {
-  uploadProblemFiles,
-  validateProblemPayload,
-} from '../utils/problem.utils';
 import { buildAdminUsersSummaryAndList } from '../utils/admin-users.utils';
 
 const logger = createLogger('admin-controller');
-const problemService = new ProblemService();
+const problemService = new ProblemServiceClient();
 const userService = new UserService();
-const containerService = new ContainerService();
-const submissionService = new SubmissionService();
+const containerService = new ContainerServiceClient();
+const submissionService = new SubmissionServiceClient();
 
 export async function createProblem(req: Request, res: Response) {
   try {
-    const payload = validateProblemPayload(req.body ?? {});
-    if (!payload) {
-      return res.status(400).json({
-        success: false,
-        data: null,
-        message: 'Invalid problem fields provided',
-      });
-    }
-
-    const { problemSlug, problemName, problemDesc, problemTags, problemLevel } =
-      payload;
-
-    const data = await problemService.insertProblem(
-      problemSlug,
-      problemName,
-      problemDesc,
-      problemTags,
-      problemLevel
-    );
-
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const files = (req.files as Express.Multer.File[]) ?? [];
-    const uploadedCount = await uploadProblemFiles(problemSlug, files);
+
+    const result = await problemService.insertProblemWithFiles(body, files);
 
     logger.info('Problem created and assets uploaded', {
-      problemSlug,
-      problemLevel,
-      fileCount: uploadedCount,
+      problemSlug: body.problemSlug,
+      problemLevel: body.problemLevel,
+      fileCount: result.uploadedFilesCount,
     });
 
     res.status(201).json({
       success: true,
-      data,
+      data: result.problem,
       message:
         'Problem inserted, Dataset and Answer Files Uploaded successfully',
     });
   } catch (err) {
+    if (err instanceof InternalServiceError && err.statusCode < 500) {
+      return res.status(err.statusCode).json({
+        success: false,
+        data: null,
+        message: err.message,
+      });
+    }
     logger.error('Failed to create problem', {
       problemSlug: req.body?.problemSlug,
       error: serializeError(err),
@@ -68,49 +54,30 @@ export async function createProblem(req: Request, res: Response) {
 
 export async function updateProblem(req: Request, res: Response) {
   try {
-    const payload = validateProblemPayload(req.body ?? {});
-    if (!payload) {
-      return res.status(400).json({
-        success: false,
-        data: null,
-        message: 'Invalid problem fields provided',
-      });
-    }
-
-    const { problemSlug, problemName, problemDesc, problemTags, problemLevel } =
-      payload;
-
-    const data = await problemService.updateProblem(
-      problemSlug,
-      problemName,
-      problemDesc,
-      problemTags,
-      problemLevel
-    );
-
-    if (!data || data.length === 0) {
-      return res.status(404).json({
-        success: false,
-        data: null,
-        message: `Problem ${problemSlug} not found`,
-      });
-    }
-
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const files = (req.files as Express.Multer.File[]) ?? [];
-    const uploadedCount = await uploadProblemFiles(problemSlug, files);
+
+    const result = await problemService.updateProblemWithFiles(body, files);
 
     logger.info('Problem updated', {
-      problemSlug,
-      problemLevel,
-      fileCount: uploadedCount,
+      problemSlug: body.problemSlug,
+      problemLevel: body.problemLevel,
+      fileCount: result.uploadedFilesCount,
     });
 
     res.status(200).json({
       success: true,
-      data,
+      data: result.problem,
       message: 'Problem Updated Successfully',
     });
   } catch (err) {
+    if (err instanceof InternalServiceError && err.statusCode < 500) {
+      return res.status(err.statusCode).json({
+        success: false,
+        data: null,
+        message: err.message,
+      });
+    }
     logger.error('Failed to update problem', {
       problemSlug: req.body?.problemSlug,
       error: serializeError(err),

@@ -9,9 +9,7 @@ VALUES
 (
   'titanic-survival-prediction',
   'Titanic Survival Prediction',
-  '## 🚢 Titanic Survival Prediction
-
-Predict whether a passenger survived the Titanic disaster.
+  'Predict whether a passenger survived the Titanic disaster.
 
 ### 🔍 Features:
 - Age, Sex, Ticket Class
@@ -29,9 +27,7 @@ Logistic Regression, feature engineering, evaluation metrics.',
 (
   'house-price-prediction',
   'House Price Prediction',
-  '## 🏠 House Price Prediction
-
-Predict house prices using property-related features.
+  'Predict house prices using property-related features.
 
 ### 🔍 Features:
 - Size, Location
@@ -49,9 +45,7 @@ Linear regression, feature scaling, error metrics.',
 (
   'exam-score-prediction',
   'Exam Score Prediction',
-  '## 📚 Exam Score Prediction
-
-Predict student exam scores based on academic and lifestyle factors.
+  'Predict student exam scores based on academic and lifestyle factors.
 
 ### 🔍 Features:
 - Study hours
@@ -74,9 +68,7 @@ Regression analysis, correlation, feature importance.',
 (
   'drug-classification',
   'Drug Classification',
-  '## 💊 Drug Classification
-
-Predict the type of drug suitable for a patient.
+  'Predict the type of drug suitable for a patient.
 
 ### 🔍 Features:
 - Age, Sex
@@ -96,9 +88,7 @@ Decision Trees, feature importance, classification.',
 (
   'spam-email-classification',
   'Spam Email Classification',
-  '## 📧 Spam Email Classification
-
-Classify emails as spam or not spam.
+  'Classify emails as spam or not spam.
 
 ### 🔍 Input:
 Text converted into numerical features.
@@ -115,9 +105,7 @@ Naive Bayes, Logistic Regression, text vectorization.',
 (
   'student-performance-prediction',
   'Student Performance Prediction',
-  '## 🎓 Student Performance Prediction
-
-Predict academic performance based on study habits.
+  'Predict academic performance based on study habits.
 
 ### 🔍 Features:
 - Attendance
@@ -136,9 +124,7 @@ Overfitting, feature selection, regression.',
 (
   'customer-churn-prediction',
   'Customer Churn Prediction',
-  '## 📉 Customer Churn Prediction
-
-Predict whether a customer will leave a service.
+  'Predict whether a customer will leave a service.
 
 ### 🔍 Features:
 - Usage behavior
@@ -157,9 +143,7 @@ Class imbalance, logistic regression.',
 (
   'telecom-customer-churn',
   'Customer Churn Prediction (Telecom)',
-  '## 📊 Telecom Customer Churn
-
-Synthetic telecom dataset inspired by real-world churn behavior.
+  'Synthetic telecom dataset inspired by real-world churn behavior.
 
 ### 🔍 Features:
 - Tenure
@@ -179,9 +163,7 @@ Categorical encoding, ROC-AUC.',
 (
   'customer-segmentation',
   'Customer Segmentation',
-  '## 🧩 Customer Segmentation
-
-Group customers based on purchasing behavior.
+  'Group customers based on purchasing behavior.
 
 ### 🔍 Features:
 - Spending habits
@@ -200,9 +182,7 @@ K-Means, feature scaling, cluster evaluation.',
 (
   'credit-card-fraud-detection',
   'Credit Card Fraud Detection',
-  '## 💳 Credit Card Fraud Detection
-
-Detect fraudulent financial transactions.
+  'Detect fraudulent financial transactions.
 
 ### ⚠️ Challenge:
 Highly imbalanced dataset.
@@ -219,9 +199,7 @@ ROC-AUC, precision-recall, imbalance handling.',
 (
   'website-classification',
   'Website Classification',
-  '## 🌐 Website Classification
-
-Classify websites based on extracted textual content.
+  'Classify websites based on extracted textual content.
 
 ### 🔍 Input:
 Website text represented using numerical features.
@@ -238,9 +216,7 @@ TF-IDF, Naive Bayes, Logistic Regression.',
 (
   'outlier-detection-transactions',
   'Outlier Detection in Transactions',
-  '## 🚨 Outlier Detection in Transactions
-
-Identify abnormal transaction behavior.
+  'Identify abnormal transaction behavior.
 
 ### 🔍 Features:
 - Transaction amount

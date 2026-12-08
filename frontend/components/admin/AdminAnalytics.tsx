@@ -6,6 +6,7 @@ import useAxios from "@/hooks/useAxios";
 import axiosInstance from "@/configs/axios.config";
 import Loader from "@/components/Loader";
 import ErrorState from "@/components/ErrorState";
+import TablePagination, { paginateItems } from "@/components/TablePagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -230,6 +231,7 @@ export default function AdminAnalytics() {
   const [statusFilter, setStatusFilter] = useState<
     "ALL" | "RUNNING" | "PENDING" | "UNHEALTHY"
   >("ALL");
+  const [podsPage, setPodsPage] = useState(1);
 
   const [selectedPod, setSelectedPod] = useState<NotebookPodAnalytics | null>(
     null,
@@ -417,6 +419,8 @@ export default function AdminAnalytics() {
       .filter(Boolean)
       .some((field) => String(field).toLowerCase().includes(q));
   });
+
+  const paginatedPods = paginateItems(filteredPods, podsPage, 10);
 
   const activeModalPod = podDetails ?? selectedPod;
 
@@ -884,7 +888,7 @@ export default function AdminAnalytics() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredPods.map((pod, idx) => (
+                  paginatedPods.items.map((pod, idx) => (
                     <TableRow
                       key={pod.sessionId ?? `${pod.userId}-${idx}`}
                       className="cursor-pointer"
@@ -997,6 +1001,15 @@ export default function AdminAnalytics() {
               </TableBody>
             </Table>
           </div>
+          <TablePagination
+            page={paginatedPods.page}
+            totalPages={paginatedPods.totalPages}
+            totalItems={paginatedPods.totalItems}
+            startIndex={paginatedPods.startIndex}
+            endIndex={paginatedPods.endIndex}
+            onPageChange={setPodsPage}
+            itemLabel="pods"
+          />
         </CardContent>
       </Card>
 

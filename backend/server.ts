@@ -3,7 +3,7 @@ import apiGatewayServiceApp from './apps/api-gateway/http-server';
 import problemServiceApp from './apps/problem-service/app';
 import submissionServiceApp from './apps/submission-service/app';
 import containerServiceApp from './apps/container-service/app';
-import SubmissionServiceKafkaConsumer from './apps/submission-service/kafka/consumer';
+import SubmissionConsumer from './apps/submission-service/consumers/submission.consumer';
 import { config } from './packages/config';
 import { createLogger, serializeError } from './packages/logger';
 
@@ -14,7 +14,7 @@ const serviceAppMapping = {
   'problem-service': problemServiceApp,
   'submission-service': submissionServiceApp,
   'container-service': containerServiceApp,
-  'consumer-service': new SubmissionServiceKafkaConsumer(),
+  'consumer-service': new SubmissionConsumer(),
 };
 
 const serviceMap = new Map(Object.entries(serviceAppMapping));
@@ -43,7 +43,7 @@ for (let i = 0; i < services.length; i++) {
     if (server instanceof http.Server) {
       activeServers.push(server);
     }
-  } else if (app instanceof SubmissionServiceKafkaConsumer) {
+  } else if (app instanceof SubmissionConsumer) {
     app.listen().catch((err) => {
       logger.error('Failed to start Kafka consumer service', {
         serviceName: service,

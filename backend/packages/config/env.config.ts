@@ -58,6 +58,7 @@ export default {
     'submission-service': process.env.SUBMISSION_SERVICE_URL!,
     'container-service': process.env.CONTAINER_SERVICE_URL!,
   },
+  INTERNAL_SERVICE_SECRET: process.env.INTERNAL_SERVICE_SECRET || '',
   CURRENT_SERVICE: process.env.CURRENT_SERVICE!,
 
   FRONTEND_URL: process.env.FRONTEND_URL!,

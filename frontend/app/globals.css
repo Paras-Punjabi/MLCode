@@ -243,15 +243,16 @@
 /** Markdown Preview **/
 /** Markdown Preview **/
 .problem-preview {
-  @apply text-foreground text-base leading-7 font-sans;
+  @apply text-foreground text-sm sm:text-base leading-7 font-sans;
+  overflow-wrap: anywhere;
 
   /* Headings */
   h1 {
-    @apply text-3xl font-serif font-bold mt-8 mb-4 text-foreground border-b border-border pb-2;
+    @apply text-2xl sm:text-3xl font-serif font-bold mt-8 mb-4 text-foreground border-b border-border pb-2;
   }
 
   h2 {
-    @apply text-2xl font-serif font-bold mt-7 mb-3 text-foreground border-b border-border pb-2;
+    @apply text-xl sm:text-2xl font-serif font-bold mt-7 mb-3 text-foreground border-b border-border pb-2;
   }
 
   h3 {
@@ -330,7 +331,7 @@
 
   /* Table */
   table {
-    @apply w-full text-sm border-collapse my-4;
+    @apply block w-full overflow-x-auto text-sm border-collapse my-4;
   }
 
   thead {
@@ -364,4 +365,166 @@
   em {
     @apply italic;
   }
+}
+
+/* ── MLCode Sonner Toasts ─────────────────────── */
+.mlcode-toaster {
+  font-family: var(--font-sans) !important;
+  --width: 380px;
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"].mlcode-toast {
+  padding: 13px 38px 13px 14px;
+  gap: 12px;
+  align-items: center;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--color-border) 88%, transparent);
+  background: color-mix(in srgb, var(--color-popover) 92%, transparent);
+  color: var(--color-foreground);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    inset 3px 0 0 var(--color-primary),
+    0 14px 34px -10px rgba(0, 0, 0, 0.28),
+    0 4px 12px -4px rgba(0, 0, 0, 0.14);
+  transition:
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 320ms ease,
+    height 350ms ease,
+    box-shadow 200ms ease,
+    border-color 200ms ease;
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"].mlcode-toast:hover {
+  box-shadow:
+    inset 3px 0 0 var(--color-primary),
+    0 18px 40px -10px rgba(0, 0, 0, 0.34),
+    0 6px 16px -4px rgba(0, 0, 0, 0.16);
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"].mlcode-toast[data-type="success"] {
+  border-color: color-mix(in srgb, #10b981 30%, var(--color-border));
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, #10b981 11%, transparent) 0%,
+      transparent 48%
+    ),
+    color-mix(in srgb, var(--color-popover) 93%, transparent);
+  box-shadow:
+    inset 3px 0 0 #10b981,
+    0 14px 34px -10px rgba(0, 0, 0, 0.28),
+    0 4px 14px -4px rgba(16, 185, 129, 0.18);
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"].mlcode-toast[data-type="error"] {
+  border-color: color-mix(in srgb, #ef4444 32%, var(--color-border));
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, #ef4444 12%, transparent) 0%,
+      transparent 48%
+    ),
+    color-mix(in srgb, var(--color-popover) 93%, transparent);
+  box-shadow:
+    inset 3px 0 0 #ef4444,
+    0 14px 34px -10px rgba(0, 0, 0, 0.28),
+    0 4px 14px -4px rgba(239, 68, 68, 0.2);
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"].mlcode-toast[data-type="warning"] {
+  border-color: color-mix(in srgb, #f59e0b 32%, var(--color-border));
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, #f59e0b 11%, transparent) 0%,
+      transparent 48%
+    ),
+    color-mix(in srgb, var(--color-popover) 93%, transparent);
+  box-shadow:
+    inset 3px 0 0 #f59e0b,
+    0 14px 34px -10px rgba(0, 0, 0, 0.28),
+    0 4px 14px -4px rgba(245, 158, 11, 0.18);
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"].mlcode-toast[data-type="info"],
+.mlcode-toaster [data-sonner-toast][data-styled="true"].mlcode-toast[data-type="loading"] {
+  border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+  background:
+    linear-gradient(
+      115deg,
+      color-mix(in srgb, var(--color-primary) 11%, transparent) 0%,
+      transparent 48%
+    ),
+    color-mix(in srgb, var(--color-popover) 93%, transparent);
+  box-shadow:
+    inset 3px 0 0 var(--color-primary),
+    0 14px 34px -10px rgba(0, 0, 0, 0.28),
+    0 4px 14px -4px color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"] [data-icon].mlcode-toast-icon {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"] [data-title].mlcode-toast-title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--color-foreground);
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"] [data-description].mlcode-toast-description {
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--color-muted-foreground);
+  margin-top: 2px;
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"] [data-close-button].mlcode-toast-close {
+  left: unset;
+  right: 10px;
+  top: 10px;
+  transform: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-muted-foreground);
+  opacity: 0.72;
+  transition: opacity 150ms ease, background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"] [data-close-button].mlcode-toast-close:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--color-muted) 85%, transparent);
+  border-color: var(--color-border);
+  color: var(--color-foreground);
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"] [data-button].mlcode-toast-action {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--color-primary);
+  color: var(--color-primary-foreground);
+}
+
+.mlcode-toaster [data-sonner-toast][data-styled="true"] [data-cancel].mlcode-toast-cancel {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: var(--color-muted);
+  color: var(--color-foreground);
 }

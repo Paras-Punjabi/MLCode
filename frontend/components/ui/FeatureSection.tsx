@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "./button";
 import Link from "next/link";
+import { ML_FAQ_ITEMS } from "@/lib/geo";
 
 const features = [
   {
@@ -68,25 +69,31 @@ const architectureFeatures = [
   },
 ];
 
-const FeaturesSection = () => {
+const FeaturesSection = ({
+  isStandalonePage = false,
+}: {
+  isStandalonePage?: boolean;
+}) => {
+  const MainHeadingTag = isStandalonePage ? "h1" : "h2";
+
   return (
     <>
       {/* Feature Section */}
-      <section className="py-12 md:py-16 px-4 sm:px-6 lg:px-8 bg-muted/30 relative">
+      <section className="py-10 sm:py-14 md:py-16 px-4 sm:px-6 lg:px-8 bg-muted/30 relative">
         <div className="container mx-auto">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="text-center mb-14"
+            className="text-center mb-10 sm:mb-14"
           >
-            <span className="font-display text-sm font-semibold tracking-widest text-accent uppercase">
+            <span className="font-display text-xs sm:text-sm font-semibold tracking-widest text-accent uppercase">
               Why MLCode
             </span>
-            <h2 className="text-3xl md:text-5xl font-display font-bold mt-3">
+            <MainHeadingTag className="text-3xl sm:text-4xl md:text-5xl font-display font-bold mt-3">
               Built for <span className="text-gradient">Real Learning</span>
-            </h2>
+            </MainHeadingTag>
           </motion.div>
 
           <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto">
@@ -145,7 +152,7 @@ const FeaturesSection = () => {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.4, delay: i * 0.1 }}
-                  className="hover:scale-105 cursor-pointer rounded-xl border border-border bg-card p-6 text-center relative"
+                  className="md:hover:scale-[1.03] transition-transform cursor-pointer rounded-xl border border-border bg-card p-6 text-center relative"
                 >
                   <div className="w-11 h-11 rounded-lg bg-accent/10 flex items-center justify-center mb-4 mx-auto">
                     <feature.icon className="h-5 w-5 text-accent" />
@@ -162,6 +169,43 @@ const FeaturesSection = () => {
           </div>
         </div>
       </section>
+
+      {/* FAQ (visible Q&A matching FAQPage JSON-LD for GEO/SEO) */}
+      {isStandalonePage && (
+        <section
+          aria-labelledby="mlcode-faq-heading"
+          className="py-12 md:py-16 px-4 sm:px-6 lg:px-8 border-t border-border/60"
+        >
+          <div className="container mx-auto max-w-4xl">
+            <div className="text-center mb-10">
+              <span className="font-display text-xs sm:text-sm font-semibold tracking-widest text-accent uppercase">
+                Frequently Asked Questions
+              </span>
+              <h2
+                id="mlcode-faq-heading"
+                className="text-2xl sm:text-3xl md:text-4xl font-display font-bold mt-2"
+              >
+                How <span className="text-gradient">MLCode</span> Works
+              </h2>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              {ML_FAQ_ITEMS.map((item) => (
+                <article
+                  key={item.question}
+                  className="rounded-xl border border-border bg-card p-6 space-y-2"
+                >
+                  <h3 className="font-display text-base font-semibold text-foreground">
+                    {item.question}
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    {item.answer}
+                  </p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* CTA */}
       <section className="py-16 md:py-24 px-4 sm:px-6 lg:px-8 relative overflow-hidden">

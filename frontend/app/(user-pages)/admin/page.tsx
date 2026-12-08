@@ -7,9 +7,16 @@ import AdminAnalytics from "@/components/admin/AdminAnalytics";
 import AdminCluster from "@/components/admin/AdminCluster";
 import AdminProblemSet from "@/components/admin/AdminProblemSet";
 import AdminUsers from "@/components/admin/AdminUsers";
+import { formatDocumentTitle } from "@/lib/seo";
 
 type AdminTab = "analytics" | "cluster" | "problemset" | "users";
 const VALID_TABS: AdminTab[] = ["analytics", "cluster", "problemset", "users"];
+const ADMIN_TAB_TITLES: Record<AdminTab, string> = {
+  analytics: "Notebook Pod Analytics",
+  cluster: "Cluster Analytics",
+  problemset: "Problems",
+  users: "Users",
+};
 
 function AdminTabContent() {
   const searchParams = useSearchParams();
@@ -25,6 +32,13 @@ function AdminTabContent() {
       router.replace(`/admin?${params.toString()}`, { scroll: false });
     }
   }, [isValidTab, router, searchParams]);
+
+  useEffect(() => {
+    document.title = formatDocumentTitle(
+      "Admin Console",
+      ADMIN_TAB_TITLES[activeTab],
+    );
+  }, [activeTab]);
 
   if (activeTab === "cluster") {
     return <AdminCluster />;

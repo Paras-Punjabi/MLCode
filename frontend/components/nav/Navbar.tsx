@@ -4,6 +4,7 @@ import { SignedIn, SignedOut, SignInButton, SignUpButton } from "@clerk/nextjs";
 import { Button } from "../ui/button";
 import UserMenu from "./UserMenu";
 import AdminNavLink from "./AdminNavLink";
+import MobileNavMenu from "./MobileNavMenu";
 
 const links = [
   { label: "Problems", href: "/problemset" },
@@ -12,17 +13,22 @@ const links = [
 
 export default function Navbar() {
   return (
-    <div className="sticky top-0 z-40 border-b border-border/50 bg-background/90 backdrop-blur-md page-gutter-x">
-      <nav className="flex min-h-16 flex-wrap items-center justify-between gap-3 py-2">
-        <Link href="/">
+    <header className="sticky top-0 z-40 border-b border-border/50 bg-background/90 backdrop-blur-md page-gutter-x">
+      <nav
+        aria-label="Main navigation"
+        className="flex min-h-16 items-center justify-between gap-3 py-2"
+      >
+        <Link href="/" aria-label="MLCode Home" className="shrink-0">
           <div className="flex flex-row gap-1 items-center">
-            <BrandLogo className="size-9 sm:size-12 text-primary" />
+            <BrandLogo className="size-9 sm:size-11 text-primary" />
             <span className="text-xl sm:text-2xl mx-1 font-semibold text-primary">
               MLCode
             </span>
           </div>
         </Link>
-        <div className="flex flex-wrap items-center text-sm sm:text-base md:text-lg justify-end gap-3 sm:gap-6 md:gap-8">
+
+        {/* Desktop navigation */}
+        <div className="hidden md:flex items-center text-base md:text-lg justify-end gap-6 md:gap-8">
           <SignedIn>
             <AdminNavLink />
           </SignedIn>
@@ -48,7 +54,15 @@ export default function Navbar() {
             <UserMenu />
           </SignedIn>
         </div>
+
+        {/* Mobile navigation controls */}
+        <div className="flex md:hidden items-center gap-2">
+          <SignedIn>
+            <UserMenu />
+          </SignedIn>
+          <MobileNavMenu links={links} />
+        </div>
       </nav>
-    </div>
+    </header>
   );
 }

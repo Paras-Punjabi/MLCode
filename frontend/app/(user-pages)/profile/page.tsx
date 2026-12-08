@@ -1,5 +1,5 @@
 "use client";
-import { Suspense } from "react";
+import { Suspense, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUser, RedirectToSignIn } from "@clerk/nextjs";
 import Loader from "@/components/Loader";
@@ -10,11 +10,16 @@ import UserProfile from "@/components/UserProfile";
 import NotebooksList from "@/components/NotebooksList";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/auth.context";
+import { formatDocumentTitle } from "@/lib/seo";
 import { cn, getMembershipTierInfo } from "@/lib/utils";
 
 type Tab = "profile" | "notebooks";
 
 const VALID_TABS: Tab[] = ["profile", "notebooks"];
+const PROFILE_TAB_TITLES: Record<Tab, string> = {
+  profile: "Profile",
+  notebooks: "Notebooks",
+};
 
 function AccountSettingsContent() {
   const { user, isLoaded, isSignedIn } = useUser();
@@ -26,6 +31,13 @@ function AccountSettingsContent() {
   const rawTab = searchParams.get("tab");
   const activeTab: Tab =
     rawTab && VALID_TABS.includes(rawTab as Tab) ? (rawTab as Tab) : "profile";
+
+  useEffect(() => {
+    document.title = formatDocumentTitle(
+      "Account Settings",
+      PROFILE_TAB_TITLES[activeTab],
+    );
+  }, [activeTab]);
 
   const setActiveTab = (tab: Tab) => {
     router.push(`?tab=${tab}`, { scroll: false });

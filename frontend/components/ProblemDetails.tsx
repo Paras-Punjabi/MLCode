@@ -219,7 +219,7 @@ const ProblemDetails = ({
     .filter((item) => item.length > 0);
 
   return (
-    <div className="rounded-2xl border border-border bg-card shadow-lg p-6 md:p-8">
+    <div className="rounded-2xl border border-border bg-card shadow-lg p-4 sm:p-6 md:p-8">
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 mb-6">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-muted-foreground text-xl md:text-2xl font-mono">
@@ -268,10 +268,14 @@ const ProblemDetails = ({
             </Badge>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
           <SignedIn>
             {isSessionActive === "loading" && (
-              <Button variant="outline" disabled className="gap-2">
+              <Button
+                variant="outline"
+                disabled
+                className="gap-2 w-full sm:w-auto"
+              >
                 <Spinner className="size-4" />
                 <span>Checking session...</span>
               </Button>
@@ -279,7 +283,7 @@ const ProblemDetails = ({
             {isSessionActive === "not-active" && (
               <Button
                 onClick={requestSession}
-                className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center gap-2"
+                className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto"
               >
                 <span>Start Session</span>
                 <MdOpenInNew className="size-4" />
@@ -289,14 +293,14 @@ const ProblemDetails = ({
               <>
                 <Button
                   onClick={submitSubmission}
-                  className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center gap-2"
+                  className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center justify-center gap-2 flex-1 sm:flex-none"
                 >
                   <span>Submit</span>
                   <AiOutlineCloudUpload className="size-4" />
                 </Button>
                 <Button
                   onClick={deleteSession}
-                  className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer"
+                  className="bg-rose-600 hover:bg-rose-700 text-white cursor-pointer flex-1 sm:flex-none"
                 >
                   <span>Stop Session</span>
                 </Button>
@@ -307,7 +311,7 @@ const ProblemDetails = ({
           </SignedIn>
           <SignedOut>
             <SignInButton>
-              <Button className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center gap-2">
+              <Button className="bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer flex items-center justify-center gap-2 w-full sm:w-auto">
                 Login to Solve
               </Button>
             </SignInButton>

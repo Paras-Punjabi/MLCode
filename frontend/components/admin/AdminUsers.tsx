@@ -6,6 +6,7 @@ import useAxios from "@/hooks/useAxios";
 import axiosInstance from "@/configs/axios.config";
 import Loader from "@/components/Loader";
 import ErrorState from "@/components/ErrorState";
+import TablePagination, { paginateItems } from "@/components/TablePagination";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -204,6 +205,8 @@ function getSubmissionBadgeClass(status: string) {
 export default function AdminUsers() {
   const [searchQuery, setSearchQuery] = useState("");
   const [quickFilter, setQuickFilter] = useState<UserQuickFilter>("ALL");
+  const [usersPage, setUsersPage] = useState(1);
+  const [modalSubmissionsPage, setModalSubmissionsPage] = useState(1);
 
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [userDetails, setUserDetails] =
@@ -231,6 +234,7 @@ export default function AdminUsers() {
   const loadUserDetails = async (userId: string) => {
     const seq = ++detailRequestSeq.current;
     setSelectedUserId(userId);
+    setModalSubmissionsPage(1);
     setUserDetails(null);
     setDetailsError(null);
     setDetailsLoading(true);
@@ -326,6 +330,13 @@ export default function AdminUsers() {
       (u.email ?? "").toLowerCase().includes(normalizedQuery)
     );
   });
+
+  const paginatedUsers = paginateItems(filteredUsers, usersPage, 15);
+  const paginatedModalSubmissions = paginateItems(
+    userDetails?.recentSubmissions ?? [],
+    modalSubmissionsPage,
+    10,
+  );
 
   return (
     <div className="space-y-6">
@@ -479,7 +490,7 @@ export default function AdminUsers() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredUsers.map((user) => {
+                paginatedUsers.items.map((user) => {
                   const tierInfo = getMembershipTierInfo(user.role);
                   return (
                     <TableRow
@@ -594,6 +605,16 @@ export default function AdminUsers() {
             </TableBody>
           </Table>
         </div>
+        <TablePagination
+          page={paginatedUsers.page}
+          totalPages={paginatedUsers.totalPages}
+          totalItems={paginatedUsers.totalItems}
+          startIndex={paginatedUsers.startIndex}
+          endIndex={paginatedUsers.endIndex}
+          onPageChange={setUsersPage}
+          itemLabel="users"
+          className="px-4 py-3 border-t border-border"
+        />
       </Card>
 
       {/* User Detail Dialog */}
@@ -879,7 +900,7 @@ export default function AdminUsers() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {userDetails.recentSubmissions.map((sub) => (
+                        {paginatedModalSubmissions.items.map((sub) => (
                           <TableRow
                             key={sub.submissionId}
                             className="border-border hover:bg-muted/30"
@@ -914,6 +935,16 @@ export default function AdminUsers() {
                         ))}
                       </TableBody>
                     </Table>
+                    <TablePagination
+                      page={paginatedModalSubmissions.page}
+                      totalPages={paginatedModalSubmissions.totalPages}
+                      totalItems={paginatedModalSubmissions.totalItems}
+                      startIndex={paginatedModalSubmissions.startIndex}
+                      endIndex={paginatedModalSubmissions.endIndex}
+                      onPageChange={setModalSubmissionsPage}
+                      itemLabel="submissions"
+                      className="px-4 py-3 border-t border-border"
+                    />
                   </div>
                 )}
               </div>

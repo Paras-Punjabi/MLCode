@@ -13,7 +13,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SignedIn } from "@clerk/nextjs";
 import useAxios from "@/hooks/useAxios";
-import { useContext, useEffect, useState } from "react";
+import { Suspense, useContext, useEffect, useState } from "react";
 import Loader from "@/components/Loader";
 import ErrorState from "@/components/ErrorState";
 import SubmissionDetails from "@/components/SubmissionDetails";
@@ -22,16 +22,23 @@ import axiosInstance from "@/configs/axios.config";
 import { getApiErrorMessage, isRequestCanceled } from "@/lib/utils";
 import { toast } from "sonner";
 
-const Problem = () => {
+const ProblemContent = () => {
   const { problemSlug } = useParams();
   const searchParams = useSearchParams();
   const { user } = useContext(AuthContext);
+  const userId = user?.id;
   const [problem, setProblem] = useState<Problem | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [isNotFound, setIsNotFound] = useState<boolean>(false);
   const [retryCount, setRetryCount] = useState<number>(0);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [submissionsLoading, setSubmissionsLoading] = useState<boolean>(true);
+  const [submissionsRefreshing, setSubmissionsRefreshing] =
+    useState<boolean>(false);
+  const [submissionsError, setSubmissionsError] = useState<string | null>(null);
+  const [submissionsRefreshTick, setSubmissionsRefreshTick] =
+    useState<number>(0);
   const [currentTab, setCurrentTab] = useState<string>(() => {
     if (searchParams.has("tab")) {
       if (searchParams.get("tab") === "submissions") return "Submissions";
@@ -45,7 +52,7 @@ const Problem = () => {
       url: "/services/submissions/allSubmissions",
       method: "POST",
     },
-    { manual: true, autoCancel: false },
+    { manual: true, useCache: false, autoCancel: false },
   );
 
   const handleTabChange = (newTab: string) => {
@@ -125,33 +132,74 @@ const Problem = () => {
     };
   }, [problemSlug, fetchProblem, retryCount]);
 
+  const handleRefreshSubmissions = () => {
+    setSubmissionsRefreshing(true);
+    setSubmissionsError(null);
+    setSubmissionsRefreshTick((c) => c + 1);
+  };
+
   useEffect(() => {
-    if (!problemSlug || !user?.id) return;
+    if (!problemSlug || !userId) return;
     let cancelled = false;
     (async () => {
       try {
         const { data: submissionData } = await fetchSubmissions({
           data: {
-            userId: user.id,
+            userId,
             problemSlug,
           },
         });
-        if (
-          !cancelled &&
-          submissionData?.success &&
-          Array.isArray(submissionData.data)
-        ) {
+        if (cancelled) return;
+        if (submissionData?.success && Array.isArray(submissionData.data)) {
           setSubmissions(submissionData.data);
+          setSubmissionsError(null);
+        } else if (submissionData?.success === false) {
+          setSubmissionsError(
+            submissionData.message || "Failed to load submissions.",
+          );
         }
       } catch (err) {
         if (cancelled || isRequestCanceled(err)) return;
-        console.error("Failed to load submissions:", err);
+        setSubmissionsError(
+          getApiErrorMessage(
+            err,
+            "Unable to load submissions. Please try again.",
+          ),
+        );
+      } finally {
+        if (!cancelled) {
+          setSubmissionsLoading(false);
+          setSubmissionsRefreshing(false);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [problemSlug, fetchSubmissions, user?.id, currentTab]);
+  }, [
+    problemSlug,
+    userId,
+    currentTab,
+    fetchSubmissions,
+    submissionsRefreshTick,
+  ]);
+
+  const hasPendingSubmission = submissions.some((s) => s.status === "PENDING");
+
+  useEffect(() => {
+    if (
+      !hasPendingSubmission ||
+      currentTab !== "Submissions" ||
+      !problemSlug ||
+      !userId
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setSubmissionsRefreshTick((c) => c + 1);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [hasPendingSubmission, currentTab, problemSlug, userId]);
 
   if (loading) {
     return <Loader />;
@@ -239,11 +287,26 @@ const Problem = () => {
             forceMount
             className="data-[state=inactive]:hidden"
           >
-            <SubmissionDetails submissions={submissions} />
+            <SubmissionDetails
+              submissions={submissions}
+              loading={submissionsLoading}
+              refreshing={submissionsRefreshing}
+              error={submissionsError}
+              onRefresh={handleRefreshSubmissions}
+              onGoToStatement={() => handleTabChange("Problem Statement")}
+            />
           </TabsContent>
         </SignedIn>
       </Tabs>
     </>
+  );
+};
+
+const Problem = () => {
+  return (
+    <Suspense fallback={<Loader />}>
+      <ProblemContent />
+    </Suspense>
   );
 };
 

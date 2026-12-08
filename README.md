@@ -86,31 +86,110 @@ MLCode/
 ├── backend/
 │   ├── apps/
 │   │   ├── api-gateway/                    # Clerk auth, HTTP/WS notebook proxy, admin & user APIs
+│   │   │   ├── clients/                    # Internal HTTP clients for decoupled services
+│   │   │   ├── config/                     # Clerk client setup
+│   │   │   ├── controllers/                # Gateway admin, auth & user controllers
+│   │   │   ├── middlewares/                # Auth, error & HTTP logging middlewares
+│   │   │   ├── routes/                     # Gateway API & /notebook proxy routes
+│   │   │   ├── services/                   # Proxy & user aggregation services
+│   │   │   ├── types/                      # Express request type augmentations
+│   │   │   ├── utils/                      # Admin user, Clerk & notebook title proxy helpers
+│   │   │   ├── app.ts
+│   │   │   ├── http-server.ts
+│   │   │   └── server.ts
 │   │   ├── problem-service/                # Problem catalog CRUD & Redis LFU caching
+│   │   │   ├── controllers/                # Public & internal problem controllers
+│   │   │   ├── routes/                     # Public & /internal routes
+│   │   │   ├── services/                   # Problem & internal catalog services
+│   │   │   ├── utils/                      # Pagination & MinIO upload helpers
+│   │   │   ├── app.ts
+│   │   │   └── server.ts
 │   │   ├── submission-service/             # Kafka producer/consumer & MinIO grading pipeline
+│   │   │   ├── consumers/                  # Kafka submission consumer worker
+│   │   │   ├── controllers/                # Public & internal submission controllers
+│   │   │   ├── routes/                     # Public & /internal routes
+│   │   │   ├── scripts/                    # CLI helpers (enqueue-submission)
+│   │   │   ├── services/                   # Submission & internal analytics services
+│   │   │   ├── utils/                      # Query, schema validation & answer comparison
+│   │   │   ├── app.ts
+│   │   │   └── server.ts
 │   │   ├── container-service/              # K8s notebook pod provisioning, metrics & SSE status
+│   │   │   ├── controllers/                # Session & internal container controllers
+│   │   │   ├── routes/                     # Public & /internal routes
+│   │   │   ├── services/                   # Container & internal telemetry services
+│   │   │   ├── utils/                      # K8s pod, manifest, metrics & validation helpers
+│   │   │   ├── app.ts
+│   │   │   └── server.ts
 │   │   └── notebook-worker/                # Python JupyterLab + watchdog MinIO sync image
+│   │       ├── app.py                      # Workspace init (main.ipynb, README.md, datasets)
+│   │       ├── object_store.py             # MinIO client wrapper
+│   │       ├── watch_files.py              # Watchdog sync daemon
+│   │       ├── Dockerfile
+│   │       ├── docker-compose.yml
+│   │       └── requirements.txt
 │   ├── packages/
-│   │   ├── cache/                          # RedisCache, LFURedisCache & cache interfaces
-│   │   ├── common/                         # ApiError, request-context & shared interfaces
+│   │   ├── cache/                          # RedisCache & Cache interfaces
+│   │   │   └── interfaces/
+│   │   ├── common/                         # ApiError, internal auth middleware & interfaces
+│   │   │   └── interfaces/
 │   │   ├── config/                         # Environment configuration (env.config.ts)
 │   │   ├── database/                       # Drizzle schema, DB connector & SQL seed helpers
-│   │   ├── kafka/                          # KafkaService, producers/consumers & queue interfaces
+│   │   ├── kafka/                          # KafkaService & Queue interfaces
+│   │   │   └── interfaces/
 │   │   ├── logger/                         # Winston logger service & HTTP logger middleware
 │   │   └── storage/                        # MinIO client, MinioService & ObjectStore interface
+│   │       └── interfaces/
 │   ├── infra/
-│   │   └── k8s/                            # Kubernetes manifests (namespace, RBAC, infra services)
+│   │   └── k8s/                            # Kubernetes manifests (namespace, RBAC, Postgres, Redis, Kafka, MinIO)
 │   ├── server.ts                           # Multi-service entrypoint & shutdown coordinator
-│   ├── package.json                        # Single shared backend package.json
-│   └── tsconfig.json
+│   ├── package.json                        # Shared backend scripts & dependencies
+│   ├── tsconfig.json
+│   └── .env.example
 ├── frontend/
-│   ├── app/                                # Next.js routes ((problem-pages), (user-pages), features)
-│   ├── components/                         # UI, admin console tabs, profile, problem & chart views
+│   ├── app/                                # Next.js App Router pages, metadata & AI/SEO endpoints
+│   │   ├── (problem-pages)/
+│   │   │   ├── problems/[problemSlug]/     # Problem workspace, Jupyter view & submissions
+│   │   │   └── problemset/                 # Paginated problem catalog with status filters
+│   │   ├── (user-pages)/
+│   │   │   ├── admin/                      # Admin console & admin problemset management
+│   │   │   ├── profile/                    # User profile, settings & active notebooks
+│   │   │   ├── user/[username]/            # Public user profile & progress charts
+│   │   │   └── page.tsx                    # Landing page
+│   │   ├── features/                       # Platform features page
+│   │   ├── llms.txt/                       # Concise LLM discovery endpoint
+│   │   ├── llms-full.txt/                  # Extended LLM discovery endpoint
+│   │   ├── manifest.ts                     # Web app manifest
+│   │   ├── robots.ts                       # Robots rules
+│   │   ├── sitemap.ts                      # Dynamic sitemap
+│   │   ├── layout.tsx
+│   │   └── providers.tsx
+│   ├── components/                         # UI & feature components
+│   │   ├── admin/                          # AdminAnalytics, AdminCluster, AdminHeader, AdminProblemSet, AdminUsers
+│   │   ├── nav/                            # Navbar, AdminNavLink, MobileNavMenu, UserMenu
+│   │   ├── ui/                             # shadcn/ui primitives
+│   │   ├── Architecture.tsx
+│   │   ├── BrandLogo.tsx
+│   │   ├── CreateProblemForm.tsx
+│   │   ├── DifficultyProgressChart.tsx
+│   │   ├── ErrorState.tsx
+│   │   ├── Footer.tsx
+│   │   ├── HeroSection.tsx
+│   │   ├── Loader.tsx
+│   │   ├── NotebooksList.tsx
+│   │   ├── ProblemDetails.tsx
+│   │   ├── SubmissionDetails.tsx
+│   │   ├── TablePagination.tsx             # Reusable table pagination & slicing helper
+│   │   └── UserProfile.tsx
 │   ├── configs/                            # Axios configuration
 │   ├── contexts/                           # Clerk + MLCode AuthContext
-│   ├── hooks/                              # Custom React hooks
-│   ├── lib/                                # Shared types & helpers
-│   └── package.json
+│   ├── hooks/                              # Custom React hooks (useAxios)
+│   ├── lib/                                # Shared types, SEO, GEO & formatting helpers
+│   ├── public/                             # Static SVG/PNG/JPG assets
+│   ├── types/                              # Global TypeScript declarations
+│   ├── proxy.ts                            # Next.js Clerk middleware proxy
+│   ├── next.config.ts
+│   ├── package.json
+│   └── tsconfig.json
 └── README.md
 ```
 
@@ -134,7 +213,7 @@ npm install
 npm run db:push
 npm run dev
 ```
-> Available scripts: `dev`, `dev:gateway`, `dev:problem`, `dev:submission`, `dev:container`, `build`, `typecheck`, `start`, `submission-consumer`, `db:generate`, `db:migrate`, `db:push`.
+> Available scripts: `dev`, `dev:gateway`, `dev:problem`, `dev:submission`, `dev:container`, `dev:submission-consumer`, `build`, `typecheck`, `start`, `start:submission-consumer`, `db:generate`, `db:migrate`, `db:push`.
 
 ### 3. Frontend (`frontend`)
 1. Configure `frontend/.env` with your Clerk keys and `NEXT_PUBLIC_BACKEND_URL`.

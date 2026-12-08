@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import useAxios from "@/hooks/useAxios";
 import Loader from "@/components/Loader";
 import ErrorState from "@/components/ErrorState";
+import TablePagination, { paginateItems } from "@/components/TablePagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -144,6 +145,7 @@ function formatUptime(seconds?: number | null) {
 export default function AdminCluster() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<NodeFilter>("ALL");
+  const [nodesPage, setNodesPage] = useState(1);
   const [refreshIntervalSec, setRefreshIntervalSec] = useState<string>("30");
   const [selectedNode, setSelectedNode] =
     useState<ClusterNodeAnalytics | null>(null);
@@ -215,6 +217,8 @@ export default function AdminCluster() {
       node.roles.some((r) => r.toLowerCase().includes(normalizedQuery))
     );
   });
+
+  const paginatedNodes = paginateItems(filteredNodes, nodesPage, 10);
 
   const utilizationChartData = nodes.map((node) => ({
     name: node.name,
@@ -571,7 +575,7 @@ export default function AdminCluster() {
                   </TableCell>
                 </TableRow>
               ) : (
-                filteredNodes.map((node) => (
+                paginatedNodes.items.map((node) => (
                   <TableRow
                     key={node.name}
                     onClick={() => setSelectedNode(node)}
@@ -701,6 +705,16 @@ export default function AdminCluster() {
             </TableBody>
           </Table>
         </div>
+        <TablePagination
+          page={paginatedNodes.page}
+          totalPages={paginatedNodes.totalPages}
+          totalItems={paginatedNodes.totalItems}
+          startIndex={paginatedNodes.startIndex}
+          endIndex={paginatedNodes.endIndex}
+          onPageChange={setNodesPage}
+          itemLabel="nodes"
+          className="px-4 py-3 border-t border-border"
+        />
       </Card>
 
       {/* Node Inspect Modal */}

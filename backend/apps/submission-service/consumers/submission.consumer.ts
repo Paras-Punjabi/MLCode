@@ -6,7 +6,7 @@ import VerifySubmissionPipeline from '../utils/verify-submission.utils';
 
 const logger = createLogger('submission-kafka-consumer');
 
-export default class SubmissionServiceKafkaConsumer {
+export class SubmissionConsumer {
   private consumer!: KafkaConsumer;
 
   private async commitOffset(payload: EachMessagePayload) {
@@ -116,4 +116,15 @@ export default class SubmissionServiceKafkaConsumer {
     });
     await this.consumer.listen(this.consumeMessageCallback.bind(this));
   }
+}
+
+export default SubmissionConsumer;
+
+if (require.main === module) {
+  new SubmissionConsumer().listen().catch((err) => {
+    logger.error('Failed to start submission consumer', {
+      error: serializeError(err),
+    });
+    process.exit(1);
+  });
 }

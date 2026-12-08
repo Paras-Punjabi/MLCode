@@ -1,12 +1,55 @@
 import { config } from '../../../packages/config';
-import { V1Deployment, V1Service } from '@kubernetes/client-node';
+import { V1Deployment, V1EnvVar, V1Service } from '@kubernetes/client-node';
+
+export interface NotebookProblemMetadata {
+  problemTitle?: string;
+  problemNumber?: number;
+  problemLevel?: string;
+  problemTags?: string;
+  problemDesc?: string;
+}
 
 export function getDeploymentManifestJSON(
   namespace: string,
   sessionId: string,
   userId: string,
-  problemSlug: string
+  problemSlug: string,
+  problemMeta?: NotebookProblemMetadata | null,
 ): V1Deployment {
+  const extraProblemEnv: V1EnvVar[] = [];
+  if (problemMeta?.problemTitle) {
+    extraProblemEnv.push({
+      name: 'PROBLEM_TITLE',
+      value: problemMeta.problemTitle,
+    });
+  }
+  if (
+    typeof problemMeta?.problemNumber === 'number' &&
+    Number.isFinite(problemMeta.problemNumber)
+  ) {
+    extraProblemEnv.push({
+      name: 'PROBLEM_NUMBER',
+      value: String(problemMeta.problemNumber),
+    });
+  }
+  if (problemMeta?.problemLevel) {
+    extraProblemEnv.push({
+      name: 'PROBLEM_LEVEL',
+      value: problemMeta.problemLevel,
+    });
+  }
+  if (problemMeta?.problemTags) {
+    extraProblemEnv.push({
+      name: 'PROBLEM_TAGS',
+      value: problemMeta.problemTags,
+    });
+  }
+  if (problemMeta?.problemDesc) {
+    extraProblemEnv.push({
+      name: 'PROBLEM_DESC',
+      value: problemMeta.problemDesc.slice(0, 16000),
+    });
+  }
   return {
     kind: 'Deployment',
     apiVersion: 'apps/v1',
@@ -90,6 +133,7 @@ export function getDeploymentManifestJSON(
                   name: 'MINIO_ENDPOINT',
                   value: 'minio:9000',
                 },
+                ...extraProblemEnv,
               ],
               ports: [
                 {

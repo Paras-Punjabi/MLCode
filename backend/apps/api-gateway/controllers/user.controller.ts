@@ -1,12 +1,12 @@
 import { Request, Response } from 'express';
 import UserService from '../services/user.service';
-import SubmissionService from '../../submission-service/services/submission.service';
+import SubmissionServiceClient from '../clients/submission.client';
 import { createLogger, serializeError } from '../../../packages/logger';
 
 const logger = createLogger('user-controller');
 
 const userService = new UserService();
-const submissionService = new SubmissionService();
+const submissionService = new SubmissionServiceClient();
 
 export async function getUserDetails(req: Request, res: Response) {
   try {

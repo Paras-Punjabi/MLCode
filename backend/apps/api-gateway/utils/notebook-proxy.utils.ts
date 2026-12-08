@@ -1,14 +1,71 @@
 import crypto from 'crypto';
 import http from 'http';
 import { Duplex } from 'stream';
+import { requestInternalService } from '../../../packages/common';
 import { config } from '../../../packages/config';
 import { createLogger, serializeError } from '../../../packages/logger';
-import ContainerService from '../../container-service/services/container.service';
-import { notebookProxyServer } from '../services/proxy.service';
+import ContainerServiceClient from '../clients/container.client';
+import {
+  notebookHtmlProxyServer,
+  notebookProxyServer,
+  type NotebookHtmlRequest,
+} from '../services/proxy.service';
 import { isClerkUserAdmin, verifySession } from './clerk.utils';
 
 const logger = createLogger('api-gateway-notebook-proxy');
-const containerService = new ContainerService();
+const containerService = new ContainerServiceClient();
+const problemTitleCache = new Map<
+  string,
+  { title: string; expiresAt: number }
+>();
+
+function slugToTitle(slug: string): string {
+  return slug
+    .split('-')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
+async function resolveNotebookPageTitle(
+  problemSlug: string | null,
+): Promise<string> {
+  if (!problemSlug) return 'Notebook | MLCode';
+
+  const cached = problemTitleCache.get(problemSlug);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.title;
+  }
+
+  let problemName = slugToTitle(problemSlug);
+  try {
+    const data = await requestInternalService<{ problemName?: string }>(
+      'problem-service',
+      `/${encodeURIComponent(problemSlug)}`,
+      { timeoutMs: 1500 },
+    );
+    if (data?.problemName) {
+      problemName = data.problemName.trim();
+    }
+  } catch {
+    // Fall back cleanly to formatted slug title
+  }
+
+  const pageTitle = `${problemName} | MLCode`;
+  problemTitleCache.set(problemSlug, {
+    title: pageTitle,
+    expiresAt: Date.now() + 5 * 60_000,
+  });
+  return pageTitle;
+}
+
+function isNotebookHtmlRequest(req: http.IncomingMessage): boolean {
+  if (req.method !== 'GET') return false;
+  const accept = String(req.headers.accept || '');
+  if (!accept.toLowerCase().includes('text/html')) return false;
+  const rawPath = (req.url || '').split('?')[0].toLowerCase();
+  return !rawPath.includes('/api/') && !rawPath.includes('/static/');
+}
 
 export function getNotebookTarget(sessionId: string): string {
   return config.DEVELOPMENT_MODE === 'local'
@@ -32,17 +89,32 @@ export function extractNotebookSessionId(url?: string): string | null {
 export async function authorizeNotebookAccess(
   sessionId: string,
   userId: string,
-): Promise<{ allowed: boolean; statusCode: number; message: string }> {
-  const ownerId = await containerService.getSessionOwner(sessionId);
-  if (!ownerId) {
+): Promise<{
+  allowed: boolean;
+  statusCode: number;
+  message: string;
+  problemSlug?: string | null;
+}> {
+  const sessionInfo = await containerService.getSessionInfo(sessionId);
+  if (!sessionInfo.ownerId) {
     return { allowed: false, statusCode: 404, message: 'Session Not Found' };
   }
-  if (ownerId === userId) {
-    return { allowed: true, statusCode: 200, message: 'Authorized' };
+  if (sessionInfo.ownerId === userId) {
+    return {
+      allowed: true,
+      statusCode: 200,
+      message: 'Authorized',
+      problemSlug: sessionInfo.problemSlug,
+    };
   }
   const admin = await isClerkUserAdmin(userId);
   if (admin) {
-    return { allowed: true, statusCode: 200, message: 'Authorized (Admin)' };
+    return {
+      allowed: true,
+      statusCode: 200,
+      message: 'Authorized (Admin)',
+      problemSlug: sessionInfo.problemSlug,
+    };
   }
   return { allowed: false, statusCode: 403, message: 'Access Denied' };
 }
@@ -60,7 +132,13 @@ export function sendJsonError(
 export async function resolveAuthorizedNotebookSession(
   req: http.IncomingMessage,
 ): Promise<
-  | { ok: true; sessionId: string; userId: string; target: string }
+  | {
+      ok: true;
+      sessionId: string;
+      userId: string;
+      target: string;
+      problemSlug: string | null;
+    }
   | { ok: false; statusCode: number; message: string; sessionId?: string }
 > {
   const sessionId = extractNotebookSessionId(req.url);
@@ -93,6 +171,7 @@ export async function resolveAuthorizedNotebookSession(
     sessionId,
     userId: authResponse.userId,
     target: getNotebookTarget(sessionId),
+    problemSlug: access.problemSlug ?? null,
   };
 }
 
@@ -118,7 +197,7 @@ export async function proxyNotebookHttpRequest(
       return;
     }
 
-    const { sessionId, userId, target } = resolved;
+    const { sessionId, userId, target, problemSlug } = resolved;
 
     res.on('finish', () => {
       const durationMs =
@@ -134,7 +213,7 @@ export async function proxyNotebookHttpRequest(
       });
     });
 
-    notebookProxyServer.web(req, res, { target }, (err) => {
+    const onProxyError = (err: Error) => {
       logger.error('Notebook proxy request failed', {
         sessionId,
         userId,
@@ -149,7 +228,17 @@ export async function proxyNotebookHttpRequest(
         session: null,
         message: 'Session Not Reachable',
       });
-    });
+    };
+
+    if (isNotebookHtmlRequest(req)) {
+      const pageTitle = await resolveNotebookPageTitle(problemSlug);
+      (req as NotebookHtmlRequest).notebookPageTitle = pageTitle;
+      delete req.headers['accept-encoding'];
+      notebookHtmlProxyServer.web(req, res, { target }, onProxyError);
+      return;
+    }
+
+    notebookProxyServer.web(req, res, { target }, onProxyError);
   } catch (err) {
     logger.error('Unhandled notebook proxy error', {
       path: req.url,
